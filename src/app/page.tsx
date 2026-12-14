@@ -1,37 +1,502 @@
-'use client';
+"use client";
+import { useState, useEffect } from "react";
+import Link from "next/link";
+import {
+  Activity,
+  ArrowUpRight,
+  ShieldCheck,
+  Plus,
+  RefreshCw,
+  X,
+  FlaskConical,
+  ChartNoAxesCombined,
+  ArrowDownRight,
+  SlidersHorizontal,
+} from "lucide-react";
+import {
+  assets,
+  change,
+  cryptoPair,
+  stale,
+  replay,
+  type Snapshot,
+  type Bar,
+} from "@/lib/market";
+import "./desk.css";
 
-import { useMemo, useState } from 'react';
-import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Bell, BookOpen, CandlestickChart, ChevronDown, Command, Compass, FlaskConical, Layers3, LayoutDashboard, Menu, Search, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+const defaults = ["BTC-USD", "ETH-USD", "SOL-USD"];
+const key = "trading-os:watch:v2";
+const ticker = (s: string) => s.replace("-USD", "");
+const usd = (n: number) =>
+  n.toLocaleString("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: n < 1 ? 5 : 2,
+  });
+const pct = (n: number) => (n > 0 ? "+" : "") + n.toFixed(2) + "%";
+const date = (day: string) =>
+  new Date(day).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+function Delta({ n }: { n: number }) {
+  return <b className={n < 0 ? "dLoss" : "dGain"}>{pct(n)}</b>;
+}
+function badge(s: string) {
+  return (
+    <span className={"dCoin c" + ticker(s)}>
+      {(
+        { "BTC-USD": "₿", "ETH-USD": "♦", "SOL-USD": "≋" } as Record<
+          string,
+          string
+        >
+      )[s] || s[0]}
+    </span>
+  );
+}
 
-type Market = { symbol: string; name: string; price: string; change: number; volume: string; cap: string; sector: string; points: number[] };
-const MARKETS: Market[] = [
-  {symbol:'BTC', name:'Bitcoin',price:'$68,422.80',change:2.84,volume:'$24.8B',cap:'$1.35T',sector:'Crypto',points:[20,24,22,26,27,23,29,31,28,35,34,40,37,43]},
-  {symbol:'ETH',name:'Ethereum',price:'$3,182.46',change:1.92,volume:'$12.4B',cap:'$383.5B',sector:'Crypto',points:[28,26,31,30,34,32,35,33,41,38,42,43,40,46]},
-  {symbol:'SOL',name:'Solana',price:'$172.65',change:5.37,volume:'$3.1B',cap:'$79.2B',sector:'Crypto',points:[18,22,25,23,31,29,34,32,36,40,38,43,46,51]},
-  {symbol:'NVDA',name:'NVIDIA',price:'$138.74',change:3.14,volume:'$8.2B',cap:'$3.39T',sector:'Equities',points:[22,27,25,30,29,31,35,33,40,42,39,44,42,48]},
-  {symbol:'AAPL',name:'Apple',price:'$227.38',change:-0.61,volume:'$4.6B',cap:'$3.45T',sector:'Equities',points:[48,46,45,47,41,43,40,38,42,37,39,36,34,35]},
-  {symbol:'TSLA',name:'Tesla',price:'$253.20',change:-1.48,volume:'$6.9B',cap:'$810.1B',sector:'Equities',points:[49,44,46,40,42,35,38,32,34,29,30,25,28,23]}
-];
-const navigation = [{label:'Overview',icon:LayoutDashboard},{label:'Market explorer',icon:Compass},{label:'Screeners',icon:SlidersHorizontal},{label:'Strategies',icon:Layers3},{label:'Research lab',icon:FlaskConical},{label:'Journal',icon:BookOpen}];
-const chartData = [36,39,35,43,45,42,49,46,47,53,50,48,55,59,56,62,58,64,61,63,70,68,73,71,79,75,81,76,85,88,84,92,89,94,91,98];
-function line(points:number[], w:number, h:number, pad=3) {const min=Math.min(...points),range=Math.max(...points)-min||1;return points.map((v,i)=>`${i===0?'M':'L'} ${pad+i*(w-2*pad)/(points.length-1)} ${h-pad-(v-min)*(h-2*pad)/range}`).join(' ')}
-function Spark({points,positive=true}:{points:number[];positive?:boolean}){return <svg viewBox="0 0 116 40" aria-hidden="true" className="spark"><path d={line(points,116,40)} fill="none" stroke={positive?'#3ee3a7':'#fb7889'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>}
-export default function Home(){
-  const [active,setActive]=useState('Overview');const [query,setQuery]=useState('');const [category,setCategory]=useState('All markets');const [selected,setSelected]=useState('BTC');const [menuOpen,setMenuOpen]=useState(false);const [period,setPeriod]=useState('1W');const [notice,setNotice]=useState('');
-  const filtered=useMemo(()=>MARKETS.filter(m=>(category==='All markets'||m.sector===category)&&(`${m.symbol} ${m.name}`.toLowerCase().includes(query.toLowerCase()))),[category,query]);
-  const show=(message:string)=>{setNotice(message);window.setTimeout(()=>setNotice(''),4500)};
-  return <div className="app">
-    <aside className={`sidebar ${menuOpen?'expanded':''}`}>
-      <div className="brand"><div className="brandmark"><Activity size={23}/></div><div className="brand-name">TRADING<span>OS</span><small>RESEARCH TERMINAL</small></div><button className="mobile-close" aria-label="Close menu" onClick={()=>setMenuOpen(false)}><X size={20}/></button></div>
-      <div className="nav-label">WORKSPACE</div><nav>{navigation.map(item=><button key={item.label} onClick={()=>{setActive(item.label);setMenuOpen(false);if(item.label==='Research lab'){window.location.assign('/research');return;}if(item.label!=='Overview')show(`${item.label} is planned for a future milestone.`)}} className={`nav-item ${active===item.label?'active':''}`}><item.icon size={18}/>{item.label}{active===item.label&&<span className="nav-indicator"/>}</button>)}</nav>
-      <div className="sidebar-bottom"><div className="security"><ShieldCheck size={18}/><div><strong>Research mode</strong><span>No trading permissions</span></div></div><button className="nav-item muted" onClick={()=>show('Settings will be available in a future release.')}><Settings2 size={18}/>Settings</button><div className="profile"><div className="avatar">OS</div><div><b>Trading workspace</b><small>Milestone 01 · Preview</small></div><ChevronDown size={15}/></div></div>
-    </aside>
-    {menuOpen&&<button className="scrim" aria-label="Close navigation" onClick={()=>setMenuOpen(false)}/>}
-    <main className="main"><header className="topbar"><div className="top-left"><button className="icon-button hamburger" aria-label="Open menu" onClick={()=>setMenuOpen(true)}><Menu size={21}/></button><span className="breadcrumb">Workspace</span><span className="crumb">/</span><strong>{active}</strong></div><div className="top-actions"><span className="network"><span className="pulse"/> DEMO DATA</span><button className="icon-button" aria-label="Notifications" onClick={()=>show('Notifications are not connected yet.')}><Bell size={18}/></button><div className="mini-avatar">OS</div></div></header>
-    <div className="content"><section className="heading"><div><div className="eyebrow"><span className="eyebrow-line"/> YOUR COMMAND CENTER</div><h1>Market intelligence<span className="period">.</span></h1><p>A clearer perspective on the markets. Built for your next move.</p></div><button className="outline-button" onClick={()=>show('Research workspace customization is coming soon.')}><Settings2 size={16}/> Customize view</button></section>
-    <div className="disclaimer"><ShieldCheck size={16}/><span><strong>Prototype dashboard</strong> — All market prices, changes, charts, and statistics are illustrative sample data, not live quotes or investment signals.</span></div>
-    <section className="metrics"><div className="metric-card"><div className="metric-header">MARKET SENTIMENT <Activity size={17}/></div><div className="metric-value">Cautiously bullish <span className="metric-pill green">Illustrative</span></div><p>Sample research environment</p><div className="sentiment"><span/></div><div className="scale"><span>BEARISH</span><span>NEUTRAL</span><span>BULLISH</span></div></div><div className="metric-card"><div className="metric-header">ASSETS IN WATCHLIST <Layers3 size={17}/></div><div className="metric-value">06 <span className="unit">assets</span></div><p>Curated starting universe</p><div className="metric-foot"><span className="soft-dot"/> 3 crypto <span className="soft-dot blue-dot"/> 3 equities</div></div><div className="metric-card"><div className="metric-header">STRATEGY STATUS <FlaskConical size={17}/></div><div className="metric-value">Research only</div><p>Execution engines disabled</p><div className="metric-foot"><ShieldCheck size={15}/> No broker connections</div></div></section>
-    <section className="workspace-grid"><div className="panel chart-panel"><div className="panel-top"><div><div className="tiny-label">MARKET OVERVIEW</div><h2>Market pulse</h2></div><div className="segmented">{['1D','1W','1M','3M','1Y'].map(t=><button onClick={()=>setPeriod(t)} key={t} className={period===t?'selected':''}>{t}</button>)}</div></div><div className="chart-stats"><div><span>Illustrative composite index</span><div className="large-number">12,847.63 <span><ArrowUpRight size={17}/> +2.86%</span></div></div><span className="chart-period">{period} · SAMPLE DATA</span></div><div className="plot"><div className="gridlines"><span>13,000</span><span>12,500</span><span>12,000</span><span>11,500</span></div><svg viewBox="0 0 700 245" preserveAspectRatio="none" aria-label="Illustrative upward-trending market index chart" role="img"><defs><linearGradient id="fillGradient" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#42dda7" stopOpacity=".29"/><stop offset="100%" stopColor="#42dda7" stopOpacity="0"/></linearGradient></defs><path d={line(chartData,680,220,7)+' L 673 245 L 7 245 Z'} fill="url(#fillGradient)"/><path d={line(chartData,680,220,7)} fill="none" stroke="#42dda7" strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"/></svg></div><div className="axis"><span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span></div></div><div className="panel insight-panel"><div className="panel-top"><div><div className="tiny-label">INTELLIGENCE</div><h2>Research assistant</h2></div><span className="ai-glyph"><Sparkles size={18}/></span></div><div className="insight-art"><div className="orb"><Sparkles size={28}/></div></div><h3>Trade with context.</h3><p>Turn market data into research workflows, screening ideas, and testable hypotheses.</p><div className="coming-tag">AI ANALYSIS · PLANNED</div><button className="primary-button" onClick={()=>window.location.assign('/research')} >Open research lab <ArrowRight size={17}/></button></div></section>
-    <section className="panel markets-panel"><div className="panel-top table-title"><div><div className="tiny-label">YOUR UNIVERSE</div><h2>Markets to watch <span className="count">06</span></h2></div><div className="table-tools"><label className="search"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search assets..." aria-label="Search assets"/></label><select value={category} onChange={e=>setCategory(e.target.value)} aria-label="Filter markets"><option>All markets</option><option>Crypto</option><option>Equities</option></select></div></div><div className="table-scroll"><table><thead><tr><th>ASSET</th><th>PRICE</th><th>24H CHANGE*</th><th>7D TREND*</th><th>VOLUME*</th><th>MARKET CAP*</th><th></th></tr></thead><tbody>{filtered.map(m=><tr key={m.symbol} onClick={()=>{setSelected(m.symbol);show(`${m.symbol} selected. Detailed asset pages are planned.`)}} className={selected===m.symbol?'focused':''}><td><div className="asset-cell"><div className={`coin ${m.sector==='Crypto'?'crypto':''}`}>{m.symbol.slice(0,1)}</div><div><strong>{m.symbol}</strong><small>{m.name}</small></div></div></td><td className="price-cell">{m.price}</td><td><span className={`change ${m.change>=0?'up':'down'}`}>{m.change>=0?<ArrowUpRight size={15}/>:<ArrowDownRight size={15}/>} {m.change>0?'+':''}{m.change.toFixed(2)}%</span></td><td><Spark points={m.points} positive={m.change>=0}/></td><td>{m.volume}</td><td>{m.cap}</td><td className="row-arrow"><ArrowRight size={17}/></td></tr>)}</tbody></table>{filtered.length===0&&<div className="empty">No assets match your filters.</div>}</div><div className="table-footer"><span>* Illustrative figures; cryptocurrency and equity session conventions differ.</span><button onClick={()=>show('Extended asset explorer is planned for Milestone 2.')}>View asset explorer <ArrowRight size={15}/></button></div></section>
-    <footer><span>TRADING OS / v0.1.0</span><span>Built for research. Not financial advice.</span></footer></div></main>{notice&&<div className="toast" role="status"><Command size={16}/>{notice}<button aria-label="Dismiss notification" onClick={()=>setNotice('')}><X size={15}/></button></div>}</div>
+function Plot({ bars, mini = false }: { bars: Bar[]; mini?: boolean }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const p = bars.map((b) => b.close),
+    lo = Math.min(...p),
+    hi = Math.max(...p);
+  const x = (i: number) => (i * 100) / (p.length - 1),
+    y = (v: number) => (hi === lo ? 50 : 94 - ((v - lo) * 88) / (hi - lo));
+  const points = p.map((v, i) => x(i) + "," + y(v)).join(" ");
+  const color = p.at(-1)! >= p[0] ? "#65f5bb" : "#ff8395";
+  const bar = hover === null ? null : bars[hover];
+  return (
+    <div
+      className={mini ? "dMini" : "dPlot"}
+      onPointerLeave={() => setHover(null)}
+      onPointerMove={(e) => {
+        if (mini) return;
+        const r = e.currentTarget.getBoundingClientRect();
+        setHover(
+          Math.round(
+            Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) *
+              (p.length - 1),
+          ),
+        );
+      }}
+    >
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+        {!mini && (
+          <>
+            <defs>
+              <linearGradient id="mist" x2="0" y2="1">
+                <stop stopColor={color} stopOpacity=".32" />
+                <stop offset="1" stopColor={color} stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            <polygon
+              points={"0,100 " + points + " 100,100"}
+              fill="url(#mist)"
+            />
+          </>
+        )}
+        <polyline
+          points={points}
+          fill="none"
+          stroke={color}
+          strokeWidth={mini ? 1.4 : 2.3}
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+      {!mini && (
+        <>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <span
+              key={i}
+              style={{
+                left: i * 25 + "%",
+                transform: "translateX(-" + i * 25 + "%)",
+              }}
+            >
+              {date(bars[Math.round((i * (p.length - 1)) / 4)].day)}
+            </span>
+          ))}
+          {hi !== lo &&
+            [hi, (hi + lo) / 2, lo].map((v) => (
+              <small key={v} style={{ top: y(v) + "%" }}>
+                {usd(v)}
+              </small>
+            ))}
+          <i style={{ top: y(p.at(-1)!) + "%", background: color }} />
+          {bar && hover !== null && (
+            <div className="dCursor" style={{ left: x(hover) + "%" }}>
+              <strong style={hover > p.length / 2 ? { right: 0 } : { left: 0 }}>
+                {date(bar.day)} · {usd(bar.close)}
+              </strong>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+function Detail({ data, now }: { data: Snapshot; now: number }) {
+  const [period, setPeriod] = useState(90),
+    [window, setWindow] = useState(20),
+    [cost, setCost] = useState(10);
+  const bars = data.bars.slice(-period),
+    last = bars.at(-1)!,
+    prices = bars.map((b) => b.close);
+  const diff = change(prices[0], last.close);
+  const result =
+    data.bars.length >= window + 2 ? replay(data.bars, window, cost) : null;
+  return (
+    <>
+      <article className="dCard dDetail">
+        <div className="dLine">
+          <div className="dFlex">
+            {badge(data.symbol)}
+            <div>
+              <h2>{assets[data.symbol]}</h2>
+              <small>{ticker(data.symbol)} / USD</small>
+            </div>
+          </div>
+          <div className="dTabs">
+            {[30, 90, 180].map((n) => (
+              <button
+                key={n}
+                aria-pressed={period === n}
+                onClick={() => setPeriod(n)}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="dPrice">{usd(last.close)}</div>
+        <div className="dFlex">
+          {diff < 0 ? (
+            <ArrowDownRight color="#ff8395" size={17} />
+          ) : (
+            <ArrowUpRight color="#65f5bb" size={17} />
+          )}
+          <Delta n={diff} />
+          <small>over {bars.length} daily closes</small>
+        </div>
+        <Plot bars={bars} />
+        <div className="dLine dMeta">
+          <span>
+            {data.source} · {last.day}{" "}
+            {stale(data, now) && <b className="dLoss">Stale</b>}
+          </span>
+          <span>
+            Fetched{" "}
+            {new Date(data.fetchedAt).toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </span>
+        </div>
+      </article>
+      <article className="dCard dReplay">
+        <div className="dLine">
+          <h2>
+            <SlidersHorizontal size={18} /> Strategy replay
+          </h2>
+          <small>HISTORICAL</small>
+        </div>
+        <div className="dInputs">
+          <label>
+            Moving average{" "}
+            <select value={window} onChange={(e) => setWindow(+e.target.value)}>
+              {[10, 20, 50].map((n) => (
+                <option key={n} value={n}>
+                  {n} bars
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Cost per side{" "}
+            <select value={cost} onChange={(e) => setCost(+e.target.value)}>
+              {[0, 5, 10, 25, 50, 100].map((n) => (
+                <option key={n} value={n}>
+                  {n / 100}%
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {result ? (
+          <>
+            <div className="dStats">
+              <div>
+                Strategy
+                <Delta n={result.net} />
+              </div>
+              <div>
+                Buy &amp; hold
+                <Delta n={result.hold} />
+              </div>
+              <div>
+                Max drawdown
+                <Delta n={result.dd} />
+              </div>
+              <div>
+                Round trips<b>{result.entries}</b>
+              </div>
+            </div>
+            <p>
+              {result.start} – {last.day} · Uses all available bars after
+              warm-up. Enter at the next close when price closes above the
+              average. Exit at the next close otherwise. Both strategies exit at
+              the end and include costs.
+            </p>
+          </>
+        ) : (
+          <p>Insufficient history for this window.</p>
+        )}
+      </article>
+    </>
+  );
+}
+export default function Desk() {
+  const [watch, setWatch] = useState<string[]>([]),
+    [symbol, select] = useState(""),
+    [ready, setReady] = useState(false),
+    [add, setAdd] = useState(false),
+    [saveError, setSaveError] = useState(false);
+  const [rows, setRows] = useState<Record<string, Snapshot | string>>({}),
+    [refresh, setRefresh] = useState(0),
+    [now, setNow] = useState(0);
+  useEffect(() => {
+    let list = defaults;
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) || "null");
+      if (
+        Array.isArray(saved) &&
+        saved.every((s) => typeof s === "string" && Object.hasOwn(assets, s))
+      )
+        list = [...new Set<string>(saved)];
+    } catch {
+      setSaveError(true);
+    }
+    setWatch(list);
+    select(list[0] || "");
+    setReady(true);
+    const tick = setInterval(() => setNow(Date.now()), 60000);
+    return () => clearInterval(tick);
+  }, []);
+  useEffect(() => {
+    if (!ready) return;
+    try {
+      localStorage.setItem(key, JSON.stringify(watch));
+    } catch {
+      setSaveError(true);
+    }
+  }, [watch, ready]);
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      for (const s of [symbol, ...watch.filter((x) => x !== symbol)]) {
+        if (controller.signal.aborted) return;
+        if (!s || rows[s]) continue;
+        let row: Snapshot | string;
+        try {
+          const res = await fetch("/api/market?symbol=" + s, {
+            signal: controller.signal,
+            cache: "no-store",
+          });
+          const body = await res.json();
+          row = res.ok ? body : body.error || "Unavailable";
+        } catch {
+          row = "Connection unavailable.";
+        }
+        if (controller.signal.aborted) return;
+        setNow(Date.now());
+        setRows((prev) => ({ ...prev, [s]: row }));
+      }
+    }
+    load();
+    return () => controller.abort();
+    // Fetch missing symbols only on list changes and manual refresh.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [watch, refresh, symbol]);
+  const active = rows[symbol];
+  const retry = () => {
+    setRows({});
+    setRefresh((n) => n + 1);
+  };
+  return (
+    <main className="desk">
+      <header>
+        <div className="dWrap dLine">
+          <div className="dLogo">
+            <ChartNoAxesCombined size={24} />
+            Trading OS <small>2.0</small>
+          </div>
+          <Link href="/research">
+            <FlaskConical size={16} /> Research Lab <ArrowUpRight size={14} />
+          </Link>
+        </div>
+      </header>
+      <div className="dWrap">
+        <div className="dLine dTitle">
+          <div>
+            <small>USD MARKETS &nbsp; / &nbsp; DAILY</small>
+            <h1>Market desk</h1>
+          </div>
+          <div className="dFlex">
+            <ShieldCheck size={16} /> Read only
+            <button title="Refresh history" onClick={retry}>
+              <RefreshCw size={17} />
+            </button>
+          </div>
+        </div>
+        <div className="dGrid">
+          <div className="dSide">
+            <aside className="dCard">
+              <div className="dLine">
+                <h2>
+                  Watchlist <small>{watch.length}</small>
+                </h2>
+                <button
+                  aria-label="Edit watchlist"
+                  aria-expanded={add}
+                  onClick={() => setAdd(!add)}
+                >
+                  {add ? <X /> : <Plus />}
+                </button>
+              </div>
+              {add && (
+                <div className="dAdd">
+                  <p>Select a market to add. Equities require Twelve Data.</p>
+                  {Object.keys(assets)
+                    .filter((s) => !watch.includes(s))
+                    .map((s) => (
+                      <button
+                        key={s}
+                        onClick={() => {
+                          setWatch([...watch, s]);
+                          select(s);
+                          setAdd(false);
+                        }}
+                      >
+                        + {ticker(s)}
+                      </button>
+                    ))}
+                </div>
+              )}
+              {watch.map((s) => {
+                const row = rows[s],
+                  bars = typeof row === "object" ? row.bars : null;
+                return (
+                  <div key={s} className="dItem" data-active={symbol === s}>
+                    <button className="dRow" onClick={() => select(s)}>
+                      {badge(s)}
+                      <span>
+                        {ticker(s)}
+                        <small>{cryptoPair(s) ? "Crypto" : "Equity"}</small>
+                      </span>
+                      {bars ? (
+                        <>
+                          <Plot mini bars={bars.slice(-30)} />
+                          <span>
+                            {usd(bars.at(-1)!.close)}
+                            <small>
+                              {typeof row === "object" && stale(row, now) ? (
+                                "Stale"
+                              ) : (
+                                <Delta
+                                  n={change(
+                                    bars.at(-2)!.close,
+                                    bars.at(-1)!.close,
+                                  )}
+                                />
+                              )}
+                            </small>
+                          </span>
+                        </>
+                      ) : (
+                        <small>{row ? "Unavailable" : "Loading…"}</small>
+                      )}
+                    </button>
+                    <button
+                      title={"Remove " + ticker(s)}
+                      onClick={() => {
+                        const list = watch.filter((x) => x !== s);
+                        setWatch(list);
+                        if (symbol === s) select(list[0] || "");
+                      }}
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                );
+              })}
+              <p>
+                {saveError
+                  ? "Browser storage unavailable. Changes may be lost."
+                  : "Saved on this device."}{" "}
+                Daily change · 30-bar charts.
+              </p>
+            </aside>{" "}
+            <section className="dCard dInfo">
+              <h2>30-bar momentum</h2>
+              <p>
+                Ranked by change across the last 30 closes. Stale and missing
+                histories excluded.
+              </p>
+              {watch
+                .flatMap((s) => {
+                  const row = rows[s];
+                  if (typeof row !== "object" || stale(row, now)) return [];
+                  return [
+                    {
+                      s,
+                      n: change(
+                        row.bars.at(-30)!.close,
+                        row.bars.at(-1)!.close,
+                      ),
+                    },
+                  ];
+                })
+                .sort((a, b) => b.n - a.n)
+                .map(({ s, n }, i) => (
+                  <button key={s} className="dRank" onClick={() => select(s)}>
+                    <small>{String(i + 1).padStart(2, "0")}</small>
+                    {ticker(s)}
+                    <Delta n={n} />
+                  </button>
+                ))}
+              <p>
+                Completed daily candles only. Today’s UTC candle is excluded.
+                Data may be delayed or incomplete.
+              </p>
+              <Link href="/demo">
+                Original demo <ArrowUpRight size={15} />
+              </Link>
+            </section>
+          </div>
+          {typeof active === "object" ? (
+            <Detail key={symbol} data={active} now={now} />
+          ) : (
+            <article className="dCard dDetail dEmpty" role="status">
+              <Activity />
+              <h2>
+                {symbol
+                  ? ticker(symbol)
+                  : ready
+                    ? "Watchlist empty"
+                    : "Market desk"}
+              </h2>
+              {active ||
+                (!ready || symbol
+                  ? "Loading daily closes…"
+                  : "Use + to add a market.")}
+              {active && <button onClick={retry}>Retry</button>}
+            </article>
+          )}
+        </div>
+      </div>
+    </main>
+  );
 }

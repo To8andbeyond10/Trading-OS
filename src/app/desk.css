@@ -1,0 +1,428 @@
+.desk {
+  --mint: #65f5bb;
+  --dim: #98a7b5;
+  --line: #223139;
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 25% 0, #10292588, transparent 55%), #070c10;
+  padding-bottom: 50px;
+  font:
+    14px Arial,
+    sans-serif;
+  color: #edf4f6;
+  font-variant-numeric: tabular-nums;
+}
+.dWrap {
+  width: min(1180px, 94%);
+  margin: auto;
+}
+.desk header {
+  background: #0a1115cc;
+  border-bottom: 1px solid var(--line);
+  padding: 19px 0;
+}
+.dLine,
+.dFlex,
+.dLogo,
+.desk h2,
+.desk a,
+.desk button,
+.dInputs,
+.dInputs label,
+.dItem,
+.dTabs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dLine,
+.dRow {
+  justify-content: space-between;
+}
+.dLogo {
+  font-weight: 700;
+  font-size: 21px;
+  letter-spacing: -0.8px;
+}
+.dLogo svg,
+.dTitle svg,
+.dReplay svg,
+.desk a:hover,
+.dGain {
+  color: var(--mint);
+}
+.desk small {
+  font:
+    11px ui-monospace,
+    monospace;
+  color: var(--dim);
+  letter-spacing: 0.04em;
+}
+.dLogo small,
+.dTitle small {
+  color: var(--mint);
+}
+.dLogo small {
+  border: 1px solid #255344;
+  border-radius: 5px;
+  padding: 3px 5px;
+}
+.desk button,
+.desk a {
+  color: inherit;
+  border: 0;
+  background: none;
+  text-decoration: none;
+  padding: 8px;
+  justify-content: center;
+  border-radius: 9px;
+}
+.desk button:hover,
+.desk button[aria-pressed="true"],
+.dAdd button {
+  background: #1e3434;
+  color: var(--mint);
+}
+.dTitle {
+  margin: 35px 0 23px;
+}
+.dTitle .dFlex {
+  font-size: 13px;
+  color: var(--dim);
+}
+.dTitle button,
+.desk aside .dLine button {
+  background: #142126;
+  border: 1px solid #25393c;
+  color: var(--mint);
+}
+.desk h1,
+.desk h2 {
+  font:
+    600 18px Arial,
+    sans-serif;
+  letter-spacing: -0.45px;
+  margin: 0;
+}
+.desk h1 {
+  font-size: clamp(29px, 4vw, 42px);
+  letter-spacing: -1.7px;
+  margin-top: 7px;
+}
+.dGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 17px;
+  align-items: start;
+}
+.dCard {
+  background: linear-gradient(125deg, #111c22, #0d141b);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 26px;
+  min-width: 0;
+}
+.dDetail,
+.dReplay {
+  grid-column: 1;
+  grid-row: 1;
+}
+.dReplay {
+  grid-row: 2;
+}
+.desk aside,
+.dInfo {
+  grid-column: 2;
+  grid-row: 1;
+  padding: 19px;
+}
+.dInfo {
+  grid-row: 2;
+}
+.dCoin {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 39px;
+  height: 39px;
+  font: bold 23px Arial;
+  background: #1a3d40;
+  flex-shrink: 0;
+}
+.cBTC {
+  background: #f59d21;
+  color: white;
+  transform: rotate(11deg);
+}
+.cETH {
+  background: #667df0;
+}
+.cSOL {
+  color: #8affeb;
+  background: linear-gradient(135deg, #7a4bc7, #143443);
+}
+.dTabs {
+  background: #080f14;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 3px;
+  gap: 2px;
+}
+.dTabs button {
+  width: 44px;
+  font-size: 13px;
+  color: var(--dim);
+}
+.dPrice {
+  font-weight: 600;
+  font-size: clamp(32px, 4vw, 44px);
+  letter-spacing: -1.7px;
+  margin: 25px 0 7px;
+}
+.dLoss {
+  color: #ff8395;
+}
+.dPlot,
+.dMini {
+  position: relative;
+}
+.dPlot {
+  height: clamp(190px, 22vw, 290px);
+  margin: 22px 78px 49px 0;
+  background: repeating-linear-gradient(
+    transparent 0 calc(22% - 1px),
+    #243139 calc(22% - 1px) 22%
+  );
+  background-position-y: 6%;
+  touch-action: pan-y;
+}
+.dPlot svg,
+.dMini svg {
+  width: 100%;
+  height: 100%;
+}
+.dPlot span,
+.dPlot small,
+.dPlot i,
+.dCursor,
+.dCursor strong {
+  position: absolute;
+  font: 11px monospace;
+  color: #96a8b5;
+  white-space: nowrap;
+}
+.dPlot span {
+  top: 104%;
+}
+.dPlot small {
+  left: calc(100% + 10px);
+  transform: translateY(-50%);
+}
+.dPlot i {
+  right: -4px;
+  width: 8px;
+  height: 8px;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  box-shadow: 0 0 10px #ffffff55;
+}
+.dCursor {
+  height: 100%;
+  top: 0;
+  border-left: 1px dashed #81939a;
+  pointer-events: none;
+}
+.dCursor strong {
+  background: #263941;
+  color: white;
+  padding: 7px;
+  border-radius: 5px;
+}
+.dMeta,
+.desk p,
+.dStats,
+.dInputs {
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.dMeta,
+.dStats {
+  padding-top: 15px;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.desk p {
+  margin: 15px 0 0;
+}
+.dItem {
+  margin-top: 11px;
+  gap: 0;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  padding-right: 3px;
+}
+.dItem[data-active="true"] {
+  background: #14312c;
+  border-color: #24584a;
+}
+.dItem > button:last-child {
+  color: #90a4ac;
+}
+.dItem .dRow {
+  justify-content: space-between;
+  flex: 1;
+  font-weight: bold;
+  text-align: left;
+  gap: 5px;
+  min-height: 64px;
+}
+.dRow span:last-child {
+  text-align: right;
+}
+.dRow small {
+  display: block;
+  margin-top: 5px;
+}
+.dRow .dCoin {
+  width: 30px;
+  height: 30px;
+  font-size: 18px;
+}
+.dMini {
+  width: 20%;
+  height: 27px;
+}
+.dInputs,
+.dAdd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 17px 0;
+}
+.dInputs select {
+  background: #18282f;
+  color: white;
+  border: 1px solid #2a3943;
+  padding: 9px;
+  border-radius: 8px;
+}
+.dStats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+.dStats b {
+  display: block;
+  font-size: 21px;
+}
+.dInfo a {
+  justify-content: start;
+  color: var(--mint);
+  padding: 18px 0 0;
+}
+.dEmpty {
+  min-height: 330px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 15px;
+  text-align: center;
+}
+@media (max-width: 900px) {
+  .dGrid {
+    display: flex;
+    flex-direction: column;
+  }
+  .dCard {
+    width: 100%;
+  }
+  .dDetail {
+    order: -1;
+  }
+  .dWrap {
+    max-width: 720px;
+  }
+}
+@media (max-width: 560px) {
+  .dWrap {
+    width: 94%;
+  }
+  .dCard,
+  .desk aside {
+    padding: 16px;
+  }
+  .dTitle {
+    margin: 22px 0 16px;
+  }
+  .dTitle .dFlex,
+  .desk a {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .dLogo {
+    font-size: 17px;
+    gap: 5px;
+  }
+  .dStats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .dInputs label {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .dTabs button {
+    width: 34px;
+  }
+  .dMeta {
+    font-size: 11px;
+  }
+  .dPlot {
+    margin-right: 70px;
+  }
+  .dPlot span,
+  .dPlot small {
+    font-size: 10px;
+  }
+  .dDetail h2 {
+    font-size: 16px;
+  }
+  .dMini {
+    width: 16%;
+  }
+  .dCoin {
+    width: 30px;
+    height: 30px;
+  }
+  .dRow {
+    font-size: 13px;
+  }
+  .desk header {
+    padding: 10px 0;
+  }
+  .dGrid {
+    gap: 12px;
+  }
+}
+.dSide {
+  grid-column: 2;
+  grid-row: 1/3;
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+}
+.desk .dRank {
+  width: 100%;
+  margin-top: 6px;
+}
+.dRank b {
+  margin-left: auto;
+}
+@media (max-width: 900px) {
+  .dSide {
+    display: contents;
+  }
+  .dInfo {
+    order: 2;
+  }
+}

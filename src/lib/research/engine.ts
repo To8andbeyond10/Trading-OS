@@ -21,6 +21,8 @@ export type ResearchReport = {
   symbol: string;
   assetClass: ResearchInput["assetClass"];
   status: "complete" | "insufficient-data";
+  riskScore: number | null;
+  gate: 'blocked' | 'incomplete' | 'review';
   compositeScore: number | null;
   coveragePct: number;
   breakdown: ResearchBreakdown[];
@@ -53,13 +55,16 @@ export function evaluateResearch(input: ResearchInput): ResearchReport {
   const coveragePct = DIMENSIONS.reduce((sum, d) => sum + (seen.has(d) ? WEIGHTS[d] : 0), 0);
   const warnings: string[] = ["Synthetic research inputs. No live prices, AI calls, or investment recommendations."];
   if (!complete) warnings.push("Composite withheld because one or more dimensions are missing.");
-  if ((input.signals.find(s => s.dimension === "risk")?.score ?? 0) >= 75) {
-    warnings.push("Illustrative high-risk gate triggered; additional review would be required.");
+  const riskScore=input.signals.find(s=>s.dimension==="risk")?.score??null;
+  const blocked=riskScore!==null && riskScore>=75;
+  if (blocked) {
+    warnings.push("Illustrative high-risk gate triggered; composite withheld.");
   }
   return {
     symbol, assetClass: input.assetClass,
     status: complete ? "complete" : "insufficient-data",
-    compositeScore: complete ? round(breakdown.reduce((sum, row) => sum + row.contribution, 0)) : null,
+    riskScore, gate: blocked ? "blocked" : complete ? "review" : "incomplete",
+    compositeScore: complete && !blocked ? round(breakdown.reduce((sum, row) => sum + row.contribution, 0)) : null,
     coveragePct, breakdown, missingDimensions, warnings,
     simulation: true, executionEnabled: false,
   };
