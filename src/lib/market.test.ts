@@ -5,10 +5,11 @@ const day = 86400000,
   now = Date.UTC(2026, 11, 14);
 const rows = Array.from({ length: 40 }, (_, i) => [
   (now - i * day) / 1000,
-  0,
-  0,
-  0,
+  99 - i,
+  101 - i,
   100 - i,
+  100 - i,
+  10,
 ]);
 test("sort closed bars only and expire old snapshots", () => {
   const bars = parseBars(rows, true, now);
@@ -20,7 +21,11 @@ test("sort closed bars only and expire old snapshots", () => {
   assert.deepEqual(
     parseBars(
       {
-        values: bars.map((b) => ({ datetime: b.day, close: String(b.close) })),
+        values: bars.map((b) => ({
+          ...b,
+          datetime: b.day,
+          close: String(b.close),
+        })),
       },
       false,
       now,
@@ -44,4 +49,35 @@ test("signal before fill, fees on both sides and exit before final spike", () =>
   assert.ok(Math.abs(r.net - -50.995) < 1e-8);
   assert.equal(r.dd, r.net);
   assert.ok(Math.abs(r.hold - 880.1) < 1e-8);
+});
+import { study, sizePlan } from "./studies.ts";
+test("exclude partial hours and reject reversed candle ranges", () => {
+  const hourly = rows.map((r, i) => [
+    (now - i * 3600000) / 1000,
+    ...r.slice(1),
+  ]);
+  assert.equal(parseBars(hourly, true, now, 3600).at(-1)?.close, 99);
+  hourly[1][1] = 500;
+  assert.throws(() => parseBars(hourly, true, now, 3600));
+});
+test("a wick cannot confirm a breakout and the last volume cannot dilute the baseline", () => {
+  const bars = parseBars(rows, true, now);
+  assert.equal(study(bars).state, "Inside range");
+  const last = bars.at(-1)!;
+  last.high = 110;
+  last.close = 109;
+  last.volume = 30;
+  assert.equal(study(bars).state, "Breakout");
+  assert.equal(study(bars).relative, 3);
+  assert.equal(study(bars).rsi, 100);
+  last.low = 40;
+  last.close = 41;
+  assert.equal(study(bars).state, "Breakdown");
+});
+test("stop sizing includes two fills, cash cap and whole share constraint", () => {
+  const s = sizePlan(1000, 1, 100, 95, 115, 10, false)!;
+  assert.equal(s.units, 1);
+  assert.equal(s.loss, 5.195);
+  assert.equal(sizePlan(1000, 50, 100, 99, 105, 0, true)?.units, 10);
+  assert.equal(sizePlan(1000, 1, 100, 105, 115, 0, false), null);
 });

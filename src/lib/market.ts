@@ -1,3 +1,4 @@
+import type { Candle } from "./studies";
 export const assets: Record<string, string> = {
   "BTC-USD": "Bitcoin",
   "ETH-USD": "Ethereum",
@@ -20,14 +21,20 @@ export type Bar = { day: string; close: number };
 export type Snapshot = {
   symbol: string;
   source: string;
-  bars: Bar[];
+  bars: Candle[];
+  interval?: number;
   fetchedAt: number;
 };
 const DAY = 86400000;
-export function parseBars(raw: unknown, crypto: boolean, now: number): Bar[] {
+export function parseBars(
+  raw: unknown,
+  crypto: boolean,
+  now: number,
+  interval = 86400,
+): Candle[] {
   const rows = crypto ? raw : (raw as { values?: unknown })?.values;
   if (!Array.isArray(rows)) throw Error("Missing history");
-  const bars: Bar[] = [];
+  const bars: Candle[] = [];
   const seen = new Set<string>();
   for (const row of rows) {
     const t = crypto
@@ -36,7 +43,7 @@ export function parseBars(raw: unknown, crypto: boolean, now: number): Bar[] {
     const close = crypto ? row?.[4] : Number(row?.close);
     if (
       !Number.isFinite(t) ||
-      t % DAY !== 0 ||
+      t % (interval * 1000) !== 0 ||
       t < 0 ||
       t > now ||
       !Number.isFinite(close) ||
@@ -45,18 +52,33 @@ export function parseBars(raw: unknown, crypto: boolean, now: number): Bar[] {
     )
       throw Error("Invalid bar");
     // Use only days completed in UTC, even when a provider includes today's partial candle.
-    if (t + DAY > now) continue;
-    const day = new Date(t).toISOString().slice(0, 10);
+    if (t + interval * 1000 > now) continue;
+    const day =
+      interval === 86400
+        ? new Date(t).toISOString().slice(0, 10)
+        : new Date(t).toISOString();
+    const [low, high, open, volume] = crypto
+      ? [row[1], row[2], row[3], row[5]]
+      : [+row.low, +row.high, +row.open, +row.volume];
+    if (
+      ![open, low, high, volume].every(Number.isFinite) ||
+      low <= 0 ||
+      low > Math.min(close, open) ||
+      high < Math.max(close, open) ||
+      volume < 0
+    )
+      throw Error("Invalid candle");
     if (seen.has(day)) throw Error("Duplicate bar");
     seen.add(day);
-    bars.push({ day, close });
+    bars.push({ day, close, low, high, open, volume });
   }
   if (bars.length < 31) throw Error("Short history");
   return bars.sort((a, b) => a.day.localeCompare(b.day)).slice(-180);
 }
 export function stale(s: Snapshot, now: number) {
   return (
-    now - Date.parse(s.bars.at(-1)!.day) > DAY * (cryptoPair(s.symbol) ? 2 : 5)
+    now - Date.parse(s.bars.at(-1)!.day) >
+    (cryptoPair(s.symbol) ? (s.interval ?? 86400) * 2000 : DAY * 5)
   );
 }
 export const change = (a: number, b: number) => (b / a - 1) * 100;
