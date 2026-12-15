@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseBars, replay, stale } from "./market.ts";
+import { assets, parseBars, replay, restoreWatchlist, stale } from "./market.ts";
 const day = 86400000,
   now = Date.UTC(2026, 11, 14);
 const rows = Array.from({ length: 40 }, (_, i) => [
@@ -80,4 +80,13 @@ test("stop sizing includes two fills, cash cap and whole share constraint", () =
   assert.equal(s.loss, 5.195);
   assert.equal(sizePlan(1000, 50, 100, 99, 105, 0, true)?.units, 10);
   assert.equal(sizePlan(1000, 1, 100, 105, 115, 0, false), null);
+});
+
+test("Hyperliquid replaces Dogecoin while preserving watchlist order and opt-outs", () => {
+  assert.equal(assets["HYPE-USD"], "Hyperliquid");
+  assert.equal(Object.hasOwn(assets, "DOGE-USD"), false);
+  const saved = ["AMD", "DOGE-USD", "BTC-USD", "HYPE-USD"];
+  assert.deepEqual(restoreWatchlist(saved, []), ["AMD", "HYPE-USD", "BTC-USD"]);
+  assert.deepEqual(restoreWatchlist([], ["BTC-USD"]), []);
+  assert.deepEqual(restoreWatchlist(["NVDA"], ["BTC-USD"]), ["NVDA"]);
 });

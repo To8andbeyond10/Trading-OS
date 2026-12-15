@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import {
   assets,
+  restoreWatchlist,
   change,
   cryptoPair,
   stale,
@@ -33,7 +34,7 @@ import {
 import { study, sizePlan, mean, type Candle } from "@/lib/studies";
 import "@fontsource-variable/manrope/index.css";
 import "./desk.css";
-const defaults = ["BTC-USD", "ETH-USD", "SOL-USD", "LINK-USD", "AVAX-USD"];
+const defaults = ["BTC-USD", "ETH-USD", "SOL-USD", "LINK-USD", "AVAX-USD", "HYPE-USD"];
 const key = "trading-os:watch:v2";
 const ticker = (s: string) => s.replace("-USD", "");
 const usd = (n: number) =>
@@ -667,11 +668,7 @@ export default function Desk() {
     let list = defaults;
     try {
       const saved = JSON.parse(localStorage.getItem(key) || "null");
-      if (
-        Array.isArray(saved) &&
-        saved.every((s) => typeof s === "string" && Object.hasOwn(assets, s))
-      )
-        list = [...new Set<string>(saved)];
+      list = restoreWatchlist(saved, defaults);
     } catch {
       setSaveError(true);
     }

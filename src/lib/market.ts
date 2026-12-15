@@ -5,7 +5,7 @@ export const assets: Record<string, string> = {
   "SOL-USD": "Solana",
   "LINK-USD": "Chainlink",
   "AVAX-USD": "Avalanche",
-  "DOGE-USD": "Dogecoin",
+  "HYPE-USD": "Hyperliquid",
   NVDA: "NVIDIA",
   AAPL: "Apple",
   TSLA: "Tesla",
@@ -16,6 +16,14 @@ export const assets: Record<string, string> = {
   META: "Meta",
   AMZN: "Amazon",
 };
+export function restoreWatchlist(saved: unknown, defaults: string[]): string[] {
+  if (!Array.isArray(saved)) return defaults;
+  const symbols = saved.map((s) => s === "DOGE-USD" ? "HYPE-USD" : s);
+  return symbols.every((s) => typeof s === "string" && Object.hasOwn(assets, s))
+    ? [...new Set<string>(symbols)]
+    : defaults;
+}
+
 export const cryptoPair = (symbol: string) => symbol.endsWith("-USD");
 export type Bar = { day: string; close: number };
 export type Snapshot = {

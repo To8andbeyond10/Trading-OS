@@ -3,8 +3,7 @@ import { unstable_cache } from "next/cache";
 const history = unstable_cache(
   async (symbol: string) => {
     const crypto = cryptoPair(symbol);
-    const pair =
-      symbol.split("-")[0].replace("BTC", "XBT").replace("DOGE", "XDG") + "USD";
+    const pair = symbol.split("-")[0].replace("BTC", "XBT") + "USD";
     const url = crypto
       ? "https://api.kraken.com/0/public/OHLC?pair=" + pair + "&interval=1440"
       : "https://api.twelvedata.com/time_series?symbol=" +
