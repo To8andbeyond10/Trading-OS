@@ -1,0 +1,176 @@
+.heat .contain {
+  max-width: 1180px;
+}
+.heat .heading {
+  padding: 26px 0 18px;
+}
+.heat h1,
+.heat .setup summary {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.heat h1 {
+  font-size: 36px;
+  letter-spacing: -1.7px;
+}
+.heat h1 svg.lucide {
+  height: 34px;
+  width: 34px;
+  color: #ffae75;
+  fill: #ab463477;
+  filter: drop-shadow(0 0 13px #fa742e80);
+}
+.heat .heading button,
+.heat .prime strong,
+.heat .event strong {
+  color: #ffbb89;
+  background: #ff95421a;
+  border: 1px solid #ffb15c29;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+.heat .prime {
+  background:
+    radial-gradient(ellipse at 90% 0, #772f254d, transparent 75%),
+    linear-gradient(125deg, #1c1d30, #131523);
+  border-color: #f5a16835;
+}
+.heat small,
+.heat p {
+  display: block;
+  color: #a9acc3;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.heat p {
+  margin: 10px 0 15px;
+  font-size: 13px;
+}
+.heat .quiet {
+  text-align: center;
+  padding: 18px 0;
+}
+.heat .quiet svg.lucide {
+  display: block;
+  width: 42px;
+  height: 42px;
+  margin: 0 auto 10px;
+  color: #c6afff;
+}
+.heat .quiet b {
+  font-size: 18px;
+}
+.heat .setup,
+.heat .event {
+  border-top: 1px solid var(--rule);
+}
+.heat .setup summary {
+  list-style: none;
+  padding: 17px 0;
+  color: white;
+  font-size: 15px;
+  justify-content: space-between;
+}
+.heat .sym {
+  width: 27%;
+}
+.heat .edge {
+  text-align: right;
+  min-width: 62px;
+}
+.heat .hot .edge b {
+  color: #ffb06f;
+}
+.heat .setup[open] summary .lucide {
+  transform: rotate(180deg);
+}
+.heat .setup summary > :nth-child(2) {
+  min-width: 0;
+}
+.heat .explain {
+  background: #090b1577;
+  border-radius: 13px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.heat .explain strong,
+.heat .warn {
+  color: #ffb78e;
+}
+.heat .explain ul {
+  padding-left: 17px;
+  color: #ebc4b7;
+  font-size: 13px;
+  line-height: 1.8;
+}
+.heat .context {
+  border-left: 2px solid var(--v);
+  padding-left: 12px;
+}
+.heat .event {
+  padding: 14px 0;
+  display: grid;
+  gap: 5px;
+}
+.heat .event strong {
+  justify-self: start;
+}
+.heat .method {
+  margin: 18px 0;
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 18px;
+}
+.heat .method summary,
+.heat .panel a {
+  color: var(--v);
+  font-size: 13px;
+}
+.heat label {
+  margin-top: 8px;
+}
+.heat select {
+  color: white;
+  background: #24253b;
+  border: 1px solid #ffffff21;
+  border-radius: 8px;
+  padding: 9px 15px;
+}
+@media (max-width: 670px) {
+  .heat .filters,
+  .heat .explain .between {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .heat h1 {
+    font-size: 30px;
+  }
+  .heat .setup summary {
+    gap: 7px;
+    font-size: 14px;
+  }
+  .heat small {
+    font-size: 11px;
+  }
+  .heat .sym {
+    min-width: 65px;
+  }
+  .heat .edge {
+    min-width: 52px;
+  }
+  .heat .heading {
+    padding-top: 18px;
+  }
+  .heat .prime strong {
+    padding: 5px;
+  }
+  .heat .explain {
+    padding: 12px;
+  }
+}
+@media (max-width: 370px) {
+  .heat .setup summary > :nth-child(2) {
+    display: none;
+  }
+}

@@ -31,6 +31,7 @@ export function parseBars(
   crypto: boolean,
   now: number,
   interval = 86400,
+  limit = 180,
 ): Candle[] {
   const rows = crypto ? raw : (raw as { values?: unknown })?.values;
   if (!Array.isArray(rows)) throw Error("Missing history");
@@ -73,7 +74,7 @@ export function parseBars(
     bars.push({ day, close, low, high, open, volume });
   }
   if (bars.length < 31) throw Error("Short history");
-  return bars.sort((a, b) => a.day.localeCompare(b.day)).slice(-180);
+  return bars.sort((a, b) => a.day.localeCompare(b.day)).slice(-limit);
 }
 export function stale(s: Snapshot, now: number) {
   return (

@@ -797,6 +797,7 @@ export default function Desk() {
                 {t}
               </button>
             ))}
+            <Link className="heatLink" href="/heaters">Heaters</Link>
             <Link href="/arbitrage">Arb</Link>
             <Link href="/research">
               <FlaskConical />
