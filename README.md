@@ -58,3 +58,11 @@ Deploy the repository to Vercel using the Next.js preset. The connected Vercel p
 ## Safety
 
 Research software; not financial advice. Demo metrics are not market feeds. There is no live or paper execution in Milestone 1.
+
+## Spread radar
+
+Open /arbitrage to compare BTC, ETH or SOL against USD on Coinbase Exchange, Kraken and Bitstamp. No account credentials or trading permissions are used. GET /api/books?pair=BTC coalesces requests per pair in one process for 1.5 seconds. Auto samples the selected pair every 15 seconds while visible. This is a public REST research view, with no continuous background monitor or execution guarantee.
+
+The scanner spends the selected USD notional before fees across up to 50 ask levels and sells the same units into up to 50 bid levels. It deducts both venue rates, a separate per-side execution buffer and a fixed rebalancing estimate. Illustrative defaults are $250, 60/40/50 bps respectively, 5 bps per leg and $0 rebalancing. Replace these with actual costs. The model assumes prefunded cash and inventory. It omits venue minimums, lot rounding, leg failure, inventory price exposure, taxes and any unentered costs.
+
+A comparison requires two uncrossed books within 2 seconds of each other and 10 seconds of estimated age. The UI adds full network round-trip time and elapsed display time. Kraken's newest level timestamp is a proxy. Missing feeds are never substituted. The last 40 samples in the current view are re-priced under the current inputs. Only costs persist locally. The log is hypothetical, with no actual fills.

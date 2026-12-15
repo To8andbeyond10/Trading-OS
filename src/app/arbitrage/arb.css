@@ -1,0 +1,121 @@
+.arb .contain {
+  max-width: 1150px;
+}
+.arb .heading {
+  margin-top: 28px;
+}
+.arb h1 {
+  font-size: 32px;
+  letter-spacing: -1.4px;
+}
+.arb p {
+  margin: 12px 0;
+}
+.arb .controls,
+.arb summary,
+.arb summary span,
+.arb label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.arb .controls button {
+  background: #ffffff08;
+  border: 1px solid var(--rule);
+  color: var(--v);
+  font-size: 12px;
+}
+.arb .controls button[aria-pressed="true"] {
+  background: #3b305a;
+  color: white;
+}
+.arb summary,
+.arb label {
+  justify-content: space-between;
+}
+.arb summary {
+  color: var(--v);
+  font-size: 14px;
+  list-style: none;
+}
+.arb .route,
+.arb .venue,
+.arb .log {
+  border-top: 1px solid var(--rule);
+  padding: 14px 0;
+}
+.arb .route summary {
+  font-weight: 700;
+  color: #e4e4fb;
+}
+.arb summary span:before {
+  content: "+";
+  color: var(--v);
+  width: 14px;
+}
+.arb details[open] summary span:before {
+  content: "−";
+}
+.arb .ledger {
+  display: grid;
+  gap: 7px;
+  font-size: 13px;
+  margin-top: 12px;
+  color: var(--dim);
+}
+.arb .ledger b {
+  color: white;
+}
+.arb input {
+  width: 44%;
+  text-align: right;
+  margin: 0;
+  padding: 8px;
+}
+.arb .depth {
+  height: 6px;
+  background: var(--r);
+  border-radius: 6px;
+  overflow: hidden;
+  margin: 7px 0;
+}
+.arb .depth i {
+  display: block;
+  height: 100%;
+  background: var(--g);
+  border-right: 3px solid #151624;
+}
+.arb .venue .between:first-child {
+  margin-bottom: 8px;
+}
+.arb small {
+  color: var(--dim);
+  text-align: right;
+}
+.arb .log,
+.arb .venue {
+  font-size: 12px;
+}
+.arb .quote {
+  margin: 5px 0 10px;
+}
+@media (max-width: 500px) {
+  .arb h1 {
+    font-size: 22px;
+  }
+  .arb .route summary {
+    font-size: 12px;
+  }
+  .arb .route small {
+    max-width: 36%;
+  }
+  .arb .heading {
+    margin-top: 16px;
+  }
+  .arb .controls button {
+    padding: 6px;
+  }
+  .arb .panel {
+    padding: 14px;
+  }
+}

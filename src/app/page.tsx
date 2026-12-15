@@ -797,6 +797,7 @@ export default function Desk() {
                 {t}
               </button>
             ))}
+            <Link href="/arbitrage">Arb</Link>
             <Link href="/research">
               <FlaskConical />
               Lab

@@ -771,3 +771,4 @@
     display: none;
   }
 }
+@media(max-width:460px){.pro nav svg.lucide{display:none}}
