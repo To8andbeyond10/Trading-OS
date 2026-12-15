@@ -45,7 +45,7 @@ export default function ResearchLabPage() {
         <div className="research-readonly"><ShieldCheck size={15}/> READ ONLY</div>
       </header>
       <section className="research-heading">
-        <div className="research-eyebrow"><span className="research-led"/> INTELLIGENCE WORKSPACE <span className="research-v">ALPHA 0.2</span></div>
+        <div className="research-eyebrow"><span className="research-led"/> INTELLIGENCE WORKSPACE <span className="research-v">2.0 PREVIEW</span></div>
         <h1>See every angle<span>.</span></h1>
         <p>A transparent, multi-specialist research foundation inspired by 1rok. Explore how independent signals become a structured report, before connecting any real data or AI provider.</p>
       </section>
@@ -55,7 +55,7 @@ export default function ResearchLabPage() {
           <div className="research-card-title"><div><span className="research-card-overline">01 / INPUT</span><h2>Research universe</h2></div><Layers3 size={19}/></div>
           <p className="research-muted">Choose an illustrative equity fixture to test the full scoring flow.</p>
           <div className="research-asset-list">
-            {assets.map(asset => <button key={asset.symbol} className={`research-asset ${symbol === asset.symbol ? 'picked' : ''}`} aria-pressed={symbol === asset.symbol} onClick={() => {setSymbol(asset.symbol);setReport(null);setError('')}}>
+            {assets.map(asset => <button key={asset.symbol} className={`research-asset ${symbol === asset.symbol ? 'picked' : ''}`} aria-pressed={symbol === asset.symbol} disabled={busy} onClick={() => {setSymbol(asset.symbol);setReport(null);setError('')}}>
               <span className="research-symbol">{asset.initials}</span><span className="research-asset-copy"><strong>{asset.symbol} <small>{asset.name}</small></strong><em>{asset.sector}</em></span><ChevronRight size={16}/></button>)}
           </div>
           <button className="research-run" onClick={runDemo} disabled={busy}><Play size={17} fill="currentColor"/>{busy ? 'Calculating sample...' : 'Generate sample report'}<ArrowRight size={17}/></button>
@@ -64,19 +64,19 @@ export default function ResearchLabPage() {
         <section className="research-card research-pipeline">
           <div className="research-card-title"><div><span className="research-card-overline">02 / ARCHITECTURE</span><h2>Analysis pipeline</h2></div><Atom size={20}/></div>
           <p className="research-muted">Modular stages for future live agents. The demo currently performs deterministic aggregation only.</p>
-          <div className="research-stages">{stages.map((stage,i)=><div className="research-stage" key={stage}><span className="research-step">{String(i+1).padStart(2,'0')}</span><span>{stage}</span><span className="research-stage-status">{i===4?'DEMO ONLY':'PLANNED'}</span></div>)}</div>
+          <div className="research-stages">{stages.map((stage,i)=><div className="research-stage" key={stage}><span className="research-step">{String(i+1).padStart(2,'0')}</span><span>{stage}</span><span className="research-stage-status">{i>=3?'DEMO ONLY':'PLANNED'}</span></div>)}</div>
           <div className="research-architecture"><BrainCircuit size={19}/><div><strong>Seven independent scoring dimensions</strong><p>Fundamentals · Valuation · Technicals · Sentiment · Catalysts · Macro · Risk</p></div></div>
         </section>
       </div>
       <section className="research-card research-result">
         <div className="research-card-title"><div><span className="research-card-overline">03 / OUTPUT</span><h2>Research report {report && <span className="research-ticker">{report.symbol}</span>}</h2></div><span className="research-result-tag"><FlaskConical size={15}/> SAMPLE</span></div>
         {error ? <div className="research-message research-error" role="alert">{error}</div> : !report ? <div className="research-empty"><div className="research-empty-icon"><Sparkles size={26}/></div><strong>Waiting for research input</strong><p>Choose an asset, then generate a synthetic report to see the scoring breakdown.</p></div> : <>
-          <div className="research-score-row"><div><div className="research-score-label">ILLUSTRATIVE COMPOSITE</div><div className="research-score">{report.compositeScore === null ? '—' : report.compositeScore.toFixed(2)}<small> / 100</small></div><div className="research-score-caption">Weighted demonstration — not a prediction, price target, or trade signal.</div></div><div className="research-score-details"><span><CheckCircle2 size={16}/> {report.coveragePct}% mock-data coverage</span><span><ShieldCheck size={16}/> Execution disabled</span><span>Generated: {new Date(generatedAt).toLocaleString()}</span></div></div>
+          <div className="research-score-row"><div><div className="research-score-label">{report.gate==="blocked"?"BLOCKED · HIGH RISK":"ILLUSTRATIVE COMPOSITE"}</div><div className="research-score">{report.compositeScore === null ? '—' : report.compositeScore.toFixed(2)}<small> / 100</small></div><div className="research-score-caption">Weighted demonstration — not a prediction, price target, or trade signal.</div></div><div className="research-score-details"><span>Downside risk {report.riskScore ?? "—"}/100 · {report.gate}</span><span><CheckCircle2 size={16}/> {report.coveragePct}% mock-data coverage</span><span><ShieldCheck size={16}/> Execution disabled</span><span>Generated: {new Date(generatedAt).toLocaleString()}</span></div></div>
           <div className="research-breakdown">{report.breakdown.map(row=><article className="research-dimension" key={row.dimension}><div className="research-dimension-top"><strong>{descriptions[row.dimension]}</strong><span>{row.weightPct}% weight</span></div><div className="research-barline"><div className={`research-bar ${row.dimension === 'risk' ? 'research-risk' : ''}`} style={{width: `${row.score}%`}}/><span>{row.score}/100</span></div><p>{row.rationale}</p>{row.dimension === 'risk' && <small>For risk only, a higher input indicates greater hypothetical downside.</small>}</article>)}</div>
           <div className="research-notes">{report.warnings.map(note=><div key={note}><CircleAlert size={16}/>{note}</div>)}</div>
         </>}
       </section>
-      <footer className="research-footer"><span>TRADING OS / RESEARCH LAB 0.2</span><span>Prototype only · Not financial advice</span></footer>
+      <footer className="research-footer"><span>TRADING OS / RESEARCH LAB 2.0</span><span>Prototype only · Not financial advice</span></footer>
     </div>
   </main>;
 }
