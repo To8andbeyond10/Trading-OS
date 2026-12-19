@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "test:research": "node --experimental-strip-types --test src/lib/research/engine.test.ts src/lib/market.test.ts"
+    "test:research": "node --experimental-strip-types --test src/lib/research/engine.test.ts src/lib/market.test.ts",
+    "test:forecast": "node --test tests/forward-score.test.mjs tests/forecast-desk.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",

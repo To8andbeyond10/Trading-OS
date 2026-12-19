@@ -58,3 +58,27 @@ Deploy the repository to Vercel using the Next.js preset. The connected Vercel p
 ## Safety
 
 Research software; not financial advice. Demo metrics are not market feeds. There is no live or paper execution in Milestone 1.
+
+## Volatility Desk: next-minute forecast validation
+
+Open `/intelligence.html` and select a coin. The spot chart still updates in
+five-second steps. The scorecard freezes at most one forecast per minute while
+the tab is visible, the Kraken stream is delivering live updates, and enough
+continuous history is available. It scores +5, +15, +30 and +60 seconds against
+the last qualifying live trade in each target bin. REST snapshots can seed the
+chart but never backfill a score. A reconnect, hidden tab or reload can leave
+unobserved outcomes. Their counts are shown separately.
+
+Compare the model's mean absolute error with a flat-price baseline on exactly
+the same targets. Observed interval coverage is a descriptive proportion, not
+a calibrated probability, and missing outcomes can introduce selection bias.
+Logs are local, capped at 1,000 issues per coin and exportable as JSON. Use one
+visible tab per coin; this is not a server-side recorder.
+
+Before declaring any improvement, collect precommitted samples across several
+days, check missingness by coin/hour/volatility, and evaluate any tuned model
+on a fresh chronological holdout. Use dependence-aware uncertainty estimates.
+Kraken USD spot prices are not Jupiter oracle prices. A better price-error
+score is not evidence of positive returns after fees or protection from a
+path-dependent liquidation. This feature does not execute trades or signal
+entries. Run `npm run test:forecast` for deterministic checks.

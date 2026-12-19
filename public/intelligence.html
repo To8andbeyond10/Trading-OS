@@ -251,12 +251,24 @@
             <div id="range"></div>
           </div>
         </div>
-        <div id="score"></div>
+
         <label
           >Inspect forecast · <output id="cursor"></output
           ><input type="range" min="1" max="12" value="12" id="seek"
         /></label>
       </div>
+      <details open>
+        <summary>Live forecast scorecard · paper only</summary>
+        <p id="score-note"></p>
+        <div style="overflow-x:auto">
+          <table style="width:100%;text-align:right;font-size:12px">
+            <thead><tr><th scope="col">Ahead</th><th scope="col">Scored</th><th scope="col">Missed</th><th scope="col">Model error</th><th scope="col">Flat error</th><th scope="col">In band</th></tr></thead>
+            <tbody id="scores"></tbody>
+          </table>
+        </div>
+        <p>Errors in basis points (1 bp = 0.01%). Flat assumes no change. In-band is observed coverage, not a promised probability.</p>
+        <button id="download-score" type="button" disabled>Export forecast log</button>
+      </details>
       <details>
         <summary>How to read this chart</summary>
         <p>
@@ -272,10 +284,11 @@
         </p>
         <p>
           Matches use 5s, 15s and 60s momentum, 30s trend, one-minute volatility
-          and range position. Matched outcome windows do not overlap. The error
-          check compares absolute one-minute errors against unchanged price on
-          up to 30 earlier minutes, using only data available then. Small
-          samples can mislead.
+          and range position. Matched outcome windows do not overlap.
+          The scorecard logs at most one newly issued forecast per minute and
+          scores only subsequent Kraken trades received live. Missing outcomes
+          stay missing. Collection requires this tab to be visible and connected.
+          The last 1,000 issued forecasts per coin are kept in this browser.
         </p>
         <p>
           Kraken is separate from Jupiter’s oracle. Moves between samples can
@@ -399,7 +412,9 @@
       </footer>
     </section>
   </main>
-  <script>
+  <script type="module">
+    import { stepMs as step, version as scoringVersion, graceMs, issue, scoreReady,
+      closeUnobserved, mergeRows, isSavedRow, summarize } from "./forward-score.mjs";
     "use strict";
     const $ = (id) => document.getElementById(id),
       fmt = (n) => n.toLocaleString("en-US", { maximumFractionDigits: 6 }),
@@ -547,7 +562,9 @@
       $("markets").append(b);
       b.onclick = () => {
         if (symbol === coin) return;
+        finishScore();
         symbol = coin;
+        loadScores();
         for (const id of ["entry", "actual", "paid"]) $(id).value = "";
         refresh();
         connect();
@@ -634,8 +651,73 @@
     journal();
     refresh();
     // Keep the last timestamped trade in each five-second bin.
-    const books = new Map(),
-      step = 5000;
+    const books = new Map(), liveTape = new Map();
+    let ledger = [], active = null, storageAvailable = true, lastScoredMinute = -1;
+    function scoreKey() { return "tos-forward-" + scoringVersion + "-" + symbol; }
+    function readScore() {
+      try {
+        const rows = JSON.parse(localStorage.getItem(scoreKey()) || "[]");
+        return Array.isArray(rows) ? rows.filter(isSavedRow) : [];
+      } catch { storageAvailable = false; return []; }
+    }
+    function saveScore(row) {
+      ledger = mergeRows(ledger, [row]);
+      try {
+        const saved = mergeRows(readScore(), [row]);
+        localStorage.setItem(scoreKey(), JSON.stringify(saved));
+        ledger = saved.map((item) => item.bucketEnd === row.bucketEnd ? item : closeUnobserved(item));
+      } catch { storageAvailable = false; }
+      drawScores();
+    }
+    function drawScores() {
+      const pct = (x) => x === null ? "—" : (100 * x).toFixed(0) + "%";
+      const err = (x) => x === null ? "—" : x.toFixed(2);
+      $("scores").replaceChildren(...summarize(ledger).map((q) => {
+        const tr = document.createElement("tr");
+        const values = ["+" + q.seconds + "s", q.matched, q.missing, err(q.model), err(q.flat), pct(q.coverage)];
+        for (const [i, v] of values.entries()) {
+          const cell = document.createElement(i === 0 ? "th" : "td");
+          if (i === 0) cell.scope = "row";
+          cell.textContent = String(v);
+          tr.append(cell);
+        }
+        return tr;
+      }));
+      const last = summarize(ledger).at(-1);
+      $("score-note").textContent = (last.matched === 0 ? "No live +60s outcomes scored yet."
+        : last.matched < 100 ? "Still collecting evidence. A small lead over flat can be noise."
+        : last.model >= last.flat ? "Over the recorded +60s sample, the model did not beat flat."
+        : "The mean +60s error is below flat in this sample. That does not establish a trading edge.") +
+        (storageAvailable ? "" : " Changes may not persist in this browser.");
+      $("download-score").disabled = !ledger.length;
+    }
+    function loadScores() {
+      ledger = readScore().map(closeUnobserved);
+      lastScoredMinute = Math.floor((ledger[0]?.bucketEnd ?? -1) / 60000);
+      drawScores();
+    }
+    function finishScore() {
+      if (active) {
+        saveScore(closeUnobserved(active));
+        active = null;
+      }
+      liveTape.clear();
+    }
+    function settleScore(now) {
+      if (!active) return;
+      const scored = scoreReady(active, now, (t) => liveTape.get(t));
+      if (scored.targets.some((q, i) => q !== active.targets[i])) saveScore(scored);
+      active = scored.targets.every(q => q.done) ? null : scored;
+    }
+    $("download-score").onclick = () => {
+      const url = URL.createObjectURL(new Blob([JSON.stringify({ symbol, venue:"Kraken spot USD", version:scoringVersion, forecasts:ledger }, null, 2)], {type:"application/json"}));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "trading-os-" + symbol.toLowerCase() + "-forecast-log.json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+    loadScores();
     let socket,
       epoch = 0,
       book,
@@ -715,17 +797,7 @@
         n = a.length - 1;
       const result = estimate(a, f, n);
       if (!result) return;
-      let err = 0,
-        flat = 0,
-        k = 0;
-      for (let i = n - 12; i >= 119 && k < 30; i -= 12) {
-        const past = estimate(a, f, i);
-        if (!past) continue;
-        err += Math.abs(past.paths[12][1] - a[i + 12]) / a[i];
-        flat += Math.abs(a[i] - a[i + 12]) / a[i];
-        k++;
-      }
-      return { ...result, k, err, flat };
+      return result;
     }
     const cash = (x) => "$" + fmt(x);
     function inspect() {
@@ -795,6 +867,7 @@
         last = book.last,
         age = last ? Math.max(0, now - last.t) : Infinity;
       const fresh = age <= 15000;
+      settleScore(now);
       $("pair").textContent = symbol + " / USD · 5s";
       $("clock").textContent = new Date(end * step).toLocaleTimeString();
       $("last").textContent = last ? cash(last.p) : "—";
@@ -820,7 +893,7 @@
               : "Too little movement or too few separate matches. Forecast paused.";
         return;
       }
-      const { paths, count, k, err, flat } = curve,
+      const { paths, count } = curve,
         [l, m, h] = paths[12];
       $("readout").textContent =
         count +
@@ -833,17 +906,15 @@
 
       $("change").textContent=(delta>0?"+":"")+delta.toFixed(4)+"% from sample";
       $("range").textContent = cash(l) + " – " + cash(h);
-      $("score").textContent =
-        k < 5
-          ? "Too few earlier forecasts to compare errors."
-          : "Mean error over " +
-            k +
-            " earlier minutes · model " +
-            ((100 * err) / k).toFixed(4) +
-            "% vs flat " +
-            ((100 * flat) / k).toFixed(4) +
-            "%." +
-            (err >= flat ? " No improvement over flat." : "");
+      const minute = Math.floor(end * step / 60000);
+      if (online && !document.hidden && !active && minute > lastScoredMinute) {
+        const row = issue(end * step, now, paths);
+        if (row) {
+          active = row;
+          lastScoredMinute = minute;
+          saveScore(row);
+        }
+      }
       inspect();
     }
     async function seed(id) {
@@ -864,6 +935,7 @@
       }
     }
     function connect() {
+      finishScore();
       const id = ++epoch;
       if (socket) socket.close();
       if (!books.has(symbol)) books.set(symbol, new Map());
@@ -890,17 +962,27 @@
         };
         s.onmessage = (e) => {
           if (id !== epoch) return;
-          const msg = JSON.parse(e.data);
+          let msg;
+          try { msg = JSON.parse(e.data); } catch { return; }
           updateAt = Date.now();
-          if (msg.channel !== "trade") return;
-          online = true;
-          for (const t of msg.data)
-            if (t.symbol === symbol + "/USD")
-              ingest(Date.parse(t.timestamp), t.price);
+          if (msg?.channel !== "trade" || !Array.isArray(msg.data)) return;
+          if (msg.type === "update") online = true;
+          for (const trade of msg.data) {
+            if (trade?.symbol !== symbol + "/USD") continue;
+            const t = Date.parse(trade.timestamp), p = trade.price, receivedAt = updateAt;
+            ingest(t, p);
+            if (!document.hidden && active && msg.type === "update" && Number.isFinite(t) &&
+                t > active.issuedAt && Number.isFinite(p) && p > 0 && t <= receivedAt + 1000) {
+              const bin = Math.floor(t / step) * step;
+              if (receivedAt <= bin + step + graceMs && !(liveTape.get(bin)?.t > t)) {
+                liveTape.set(bin, { t, p, receivedAt });
+              }
+            }
+          }
           paint(msg.type === "snapshot");
         };
         s.onclose = () => {
-          if (id === epoch) online = false;
+          if (id === epoch) { online = false; finishScore(); }
         };
       } catch {
         online = false;
@@ -914,11 +996,15 @@
         return;
       }
       for (const i of book.keys()) if (i < now / step - 1441) book.delete(i);
+      if (!active) liveTape.clear();
+      else for (const bin of liveTape.keys()) if (bin < now - 65000) liveTape.delete(bin);
       paint();
     }, 1000);
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) connect();
+      if (document.hidden) finishScore();
+      else connect();
     });
+    window.addEventListener("pagehide", finishScore);
     connect();
   </script>
 </html>
