@@ -966,6 +966,7 @@
           try { msg = JSON.parse(e.data); } catch { return; }
           updateAt = Date.now();
           if (msg?.channel !== "trade" || !Array.isArray(msg.data)) return;
+          const becameOnline = msg.type === "update" && !online;
           if (msg.type === "update") online = true;
           for (const trade of msg.data) {
             if (trade?.symbol !== symbol + "/USD") continue;
@@ -979,7 +980,7 @@
               }
             }
           }
-          paint(msg.type === "snapshot");
+          paint(msg.type === "snapshot" || becameOnline);
         };
         s.onclose = () => {
           if (id === epoch) { online = false; finishScore(); }
