@@ -1,114 +1,924 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Trading OS · Volatility desk</title>
-<style>
-*{box-sizing:border-box}body{margin:auto;padding:22px 16px;max-width:1050px;background:radial-gradient(ellipse at 15% 0,#241e44,transparent 48%),#090b14;color:#f5f4ff;font:15px/1.5 system-ui;font-variant-numeric:tabular-nums;min-height:100vh}
-a{color:#ccbdff;text-decoration:none}header,.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}header{padding-bottom:18px;border-bottom:1px solid #ffffff20}
-small,label,p,footer{color:#afb4cb;font-size:13px}small{letter-spacing:1.4px;text-transform:uppercase;font-size:11px;font-weight:700}
-h1,h2,p{margin:6px 0 12px}h1{font-size:clamp(27px,5vw,42px);letter-spacing:-1.5px}h2{font-size:19px;letter-spacing:-.4px}
-main{margin-top:24px}section{background:#141727ef;border:1px solid #ffffff17;border-radius:19px;padding:18px;min-width:0}
-.grid,.pair,nav{display:grid;gap:12px;grid-template-columns:1.35fr 1fr;margin:14px 0}.pair{grid-template-columns:1fr 1fr}nav{grid-template-columns:repeat(5,1fr);gap:6px}
-button,input,select{color:inherit;background:#0c0f1c;border:1px solid #35384c;padding:10px;border-radius:10px;font:inherit;min-width:0;min-height:44px}
-input,select{display:block;width:100%;margin-top:5px;font-size:16px;color:white}
-button{cursor:pointer;font-weight:650;font-size:13px;padding:8px}button[aria-pressed=true]{color:#171128;background:#bfafff;border-color:#beafff}
-strong{display:block;font-size:clamp(19px,3vw,27px);letter-spacing:-.6px}b{color:#d8caff}
-.warn{color:#ffab92}.up{color:#57e8c4}.down{color:#ff859e}
-.box{background:#0b0e1b;border-radius:12px;padding:12px;overflow-wrap:anywhere}
-svg{width:100%;display:block;margin:14px 0}hr{border:0;border-top:1px solid #ffffff16;margin:18px 0}
-#log{padding:0;list-style:none}li{padding:10px 0;border-top:1px solid #ffffff18;font-size:13px}
-@media(max-width:740px){.grid{grid-template-columns:1fr}section{padding:14px}nav button{padding:5px}body{padding:15px 12px}}
-</style>
-<header><a href="/">‹ &nbsp; Trading OS</a><small>Intelligence &nbsp; / &nbsp; Read only</small></header>
-<main><small class="up">Jupiter 1000x &nbsp; / &nbsp; Paper review</small><h1>Volatility desk</h1>
-<p>At these leverage levels, one wick can erase the entire stake. Jupiter has no stop loss.</p>
-<nav id="markets" aria-label="Asset"></nav>
-<div class="row"><div id="gear"><button>500×</button> <button>600×</button> <button>700×</button> <button>800×</button> <button>900×</button> <button>1000×</button></div><button id="refresh">↻ Refresh</button></div>
-<div class="grid"><section>
-<div class="row"><h2 id="title"></h2><small>60 × 1 min</small></div>
-<div id="status" role="status"></div>
-<div id="report" hidden>
-<div class="row"><strong id="price"></strong><span id="trend"></span></div>
-<svg id="plot" viewBox="0 0 480 190" role="img" aria-label="High and low moves from each minute open. Dashed lines mark the estimated bust distances."></svg>
-<small>Minutes reaching the bust distance</small>
-<div class="pair"><div class="box">Long · drop<strong id="long" class="down"></strong></div><div class="box">Short · rise<strong id="short" class="up"></strong></div></div>
-<p id="detail"></p></div>
-<hr><p>Each bar starts at its own open. <span class="up">Green shows the rise</span> and <span class="down">pink shows the drop</span>. Dashed lines mark the modeled thresholds. A minute can cross both.</p>
-<p>Kraken USD spot, completed minutes only. Jupiter uses a separate oracle. These counts cannot predict liquidation odds or time an exit. Refresh manually.</p>
-</section>
-<section><small>Position stress test</small><h2 id="distance" class="warn"></h2>
-<div class="pair"><label>Entry · USD<input id="entry" inputmode="decimal" placeholder="Enter price"></label><label>Collateral · JupUSD<input id="stake" inputmode="decimal" placeholder="Amount"></label></div>
-<div class="pair"><div class="box">Long bust<strong id="lb"></strong></div><div class="box">Short bust<strong id="sb"></strong></div></div>
-<label>Actual bust shown in Jupiter (optional)<input id="actual" inputmode="decimal" placeholder="Compare with model"></label>
-<p id="compare"></p><hr><div id="cost"></div>
-<p>Estimates use a 0.01% close fee and 0.02% buffer on position size. Both may change. Use the in-app bust price. Winning payouts have additional adjustments.</p>
-<a href="https://docs.jup.ag/user-docs/trade/1000x/trading">Jupiter mechanics ↗</a></section></div>
-<section><div class="row"><h2>Outcome journal</h2><small id="summary"></small></div>
-<p>Record closed trades or paper tests. Enter the total returned after fees, including any remaining collateral. Use zero for a total loss.</p>
-<div class="pair"><label>Side<select id="side"><option>Long</option><option>Short</option></select></label><label>Returned · JupUSD<input id="paid" inputmode="decimal"></label></div>
-<div class="row"><button id="save">＋ Record outcome</button><span id="notice" role="status"></span></div>
-<ul id="log"></ul><footer>Stored only in this browser when available. No wallet connection, trading or background alerts.</footer></section></main>
-<script>
-'use strict';
-const $=id=>document.getElementById(id), fmt=n=>n.toLocaleString('en-US',{maximumFractionDigits:6}), val=id=>/^(?:\d+\.?\d*|\.\d+)$/.test($(id).value.trim())&&Number($(id).value)<1e12?Number($(id).value):NaN;
-let symbol='SOL',lev=500,bars=[],version=0,records=[],key='tos-review-1';
-const gap=()=>1/lev-.0003;
-function model(){
- const e=val('entry'),s=val('stake'),a=val('actual'),g=gap();
- $('distance').textContent=(100*g).toFixed(3)+'% move to bust';
- $('lb').textContent=e>0?'$'+fmt(e*(1-g)):'—';
- $('sb').textContent=e>0?'$'+fmt(e*(1+g)):'—';
- $('compare').textContent=a>0&&e>0?(a===e?'At entry':(a<e?'Long':'Short')+' · '+(100*Math.abs(a-e)/e).toFixed(4)+'% from entry'):'';
- $('cost').textContent='Close fee alone uses '+(lev/100).toFixed(0)+'% of collateral.'+(s>0?' Size '+fmt(s*lev)+' · Fee '+fmt(s*lev*.0001)+' · Full stake at risk '+fmt(s)+' JupUSD.':'');
-}
-function render(){
- model();
- for(const b of $('gear').children)b.setAttribute('aria-pressed',parseInt(b.textContent)===lev);
- for(const b of $('markets').children)b.setAttribute('aria-pressed',b.textContent===symbol);
- $('report').hidden=true;
- if(!bars.length)return;
- const last=bars[59],end=(last[0]+60)*1000,age=Date.now()-end;
- if(age>120000||age<0){$('status').textContent='Stale or invalid time. Refresh to update.';return}
- $('status').textContent='Kraken · through '+new Date(end).toLocaleString();
- const moves=bars.map(([,o,h,l])=>[(h-o)/o,(o-l)/o]),g=gap(),scale=84/Math.max(g*1.1,...moves.flat());
- const count=i=>moves.filter(m=>m[i]+1e-12>=g).length+' / 60';
- $('long').textContent=count(1);$('short').textContent=count(0);
- $('price').textContent='$'+fmt(last[4]);
- const ret=(last[4]/bars[45][1]-1)*100;
- $('trend').textContent='15 min  '+(ret>0?'+':'')+ret.toFixed(3)+'%';
- $('detail').textContent='Largest drop '+(100*Math.max(...moves.map(m=>m[1]))).toFixed(3)+'% · Largest rise '+(100*Math.max(...moves.map(m=>m[0]))).toFixed(3)+'%';
- $('plot').innerHTML=moves.map(([u,d],i)=>'<path stroke-width="5" stroke="#57e8c4" d="M'+(4+i*8)+' 95v-'+u*scale+'"/><path stroke-width="5" stroke="#ff859e" d="M'+(4+i*8)+' 95v'+d*scale+'"/>').join('')+[95,95-g*scale,95+g*scale].map(y=>'<path stroke="#ffffff99" stroke-dasharray="4 4" d="M0 '+y+'h480"/>').join('');
- $('report').hidden=false;
-}
-async function refresh(){
- const id=++version;bars=[];$('title').textContent=symbol+' / USD';$('status').textContent='Checking completed candles…';render();
- try{
- const response=await fetch('/api/volatility?symbol='+symbol,{signal:AbortSignal.timeout(10000)});
- if(!response.ok)throw Error();
- const rows=await response.json();if(id!==version)return;
- if(!Array.isArray(rows)||rows.length!==60||!rows.every((r,i)=>Array.isArray(r)&&r.length===5&&r.every(x=>Number.isFinite(x)&&x>0)&&r[0]%60===0&&(!i||r[0]-rows[i-1][0]===60)&&r[2]>=Math.max(r[1],r[4])&&r[3]<=Math.min(r[1],r[4])))throw Error();
- bars=rows;render();
- }catch{if(id===version)$('status').textContent='Complete data unavailable. Stress test still works with manual prices.'}
-}
-for(const coin of ['SOL','BTC','ETH','ZEC','HYPE']){
- const b=document.createElement('button');b.textContent=coin;$('markets').append(b);
- b.onclick=()=>{if(symbol===coin)return;symbol=coin;for(const id of ['entry','actual','paid'])$(id).value='';refresh()};
-}
-for(const b of $('gear').children)b.onclick=()=>{lev=parseInt(b.textContent);$('actual').value='';render()};
-for(const id of ['entry','stake','actual'])$(id).oninput=model;
-$('refresh').onclick=refresh;
-setInterval(()=>{if(bars.length&&!$('report').hidden&&Date.now()-(bars[59][0]+60)*1000>120000)render()},5000);
-try{const a=JSON.parse(localStorage.getItem(key));if(Array.isArray(a))records=a.filter(r=>r&&Number.isFinite(r.net)&&typeof r.label==='string')}catch{}
-function journal(){
- $('log').replaceChildren();let total=0;
- records.forEach((r,i)=>{total+=r.net;const li=document.createElement('li'),del=document.createElement('button');li.className='row';li.textContent=r.label+' · Net '+fmt(r.net);del.textContent='Remove';del.onclick=()=>{records.splice(i,1);persist()};li.append(del);$('log').append(li)});
- $('summary').textContent=records.length+' entries · Net '+fmt(total)+' JupUSD';
-}
-function persist(){try{localStorage.setItem(key,JSON.stringify(records));$('notice').textContent='Saved locally'}catch{$('notice').textContent='Session only. Storage unavailable.'}journal()}
-$('save').onclick=()=>{
- const s=val('stake'),p=val('paid');
- if(!(s>0&&p>=0)){$('notice').textContent='Enter collateral above and amount returned.';return}
- records.unshift({label:new Date().toLocaleString()+' · '+symbol+' '+lev+'× '+$('side').value+' · Stake '+fmt(s),net:p-s});
- $('paid').value='';persist()
-};
-journal();refresh();
-</script></html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>Trading OS · Volatility desk</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: auto;
+      padding: 22px 16px;
+      max-width: 1050px;
+      background:
+        radial-gradient(ellipse at 15% 0, #241e44, transparent 48%), #090b14;
+      color: #f5f4ff;
+      font: 15px/1.5 system-ui;
+      font-variant-numeric: tabular-nums;
+      min-height: 100vh;
+    }
+    a {
+      color: #ccbdff;
+      text-decoration: none;
+    }
+    header,
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    header {
+      padding-bottom: 18px;
+      border-bottom: 1px solid #ffffff20;
+    }
+    small,
+    label,
+    p,
+    footer {
+      color: #afb4cb;
+      font-size: 13px;
+    }
+    small {
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    h1,
+    h2,
+    p {
+      margin: 6px 0 12px;
+    }
+    h1 {
+      font-size: clamp(27px, 5vw, 42px);
+      letter-spacing: -1.5px;
+    }
+    h2 {
+      font-size: 19px;
+      letter-spacing: -0.4px;
+    }
+    main {
+      margin-top: 24px;
+    }
+    section {
+      background: #141727ef;
+      border: 1px solid #ffffff17;
+      border-radius: 19px;
+      padding: 18px;
+      min-width: 0;
+    }
+    .grid,
+    .pair,
+    nav {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: 1.35fr 1fr;
+      margin: 14px 0;
+    }
+    .pair {
+      grid-template-columns: 1fr 1fr;
+    }
+    nav {
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+    button,
+    input,
+    select {
+      color: inherit;
+      background: #0c0f1c;
+      border: 1px solid #35384c;
+      padding: 10px;
+      border-radius: 10px;
+      font: inherit;
+      min-width: 0;
+      min-height: 44px;
+    }
+    input,
+    select {
+      display: block;
+      width: 100%;
+      margin-top: 5px;
+      font-size: 16px;
+      color: white;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 650;
+      font-size: 13px;
+      padding: 8px;
+    }
+    button[aria-pressed="true"] {
+      color: #171128;
+      background: #bfafff;
+      border-color: #beafff;
+    }
+    strong {
+      display: block;
+      font-size: clamp(19px, 3vw, 27px);
+      letter-spacing: -0.6px;
+    }
+    b {
+      color: #d8caff;
+    }
+    .warn {
+      color: #ffab92;
+    }
+    .up {
+      color: #57e8c4;
+    }
+    .down {
+      color: #ff859e;
+    }
+    .box {
+      background: #0b0e1b;
+      border-radius: 12px;
+      padding: 12px;
+      overflow-wrap: anywhere;
+    }
+    svg {
+      width: 100%;
+      display: block;
+      margin: 14px 0;
+    }
+    hr {
+      border: 0;
+      border-top: 1px solid #ffffff16;
+      margin: 18px 0;
+    }
+    #log {
+      padding: 0;
+      list-style: none;
+    }
+    li {
+      padding: 10px 0;
+      border-top: 1px solid #ffffff18;
+      font-size: 13px;
+    }
+    @media (max-width: 740px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      section {
+        padding: 14px;
+      }
+      nav button {
+        padding: 5px;
+      }
+      body {
+        padding: 15px 12px;
+      }
+    }
+    .outlook {
+      margin-bottom: 18px;
+      background: linear-gradient(125deg, #101f2b, #18152d);
+    }
+    .split {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 18px;
+      font-weight: 600;
+      font-size: 13px;
+    }
+    #seek {
+      width: 100%;
+      padding: 0;
+      accent-color: #b89bff;
+    }
+    #numbers,
+    #score,
+    #readout,
+    #feed,
+    details {
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+    #score,
+    details {
+      margin: 12px 0;
+      color: #c2c9db;
+    }
+    summary {
+      cursor: pointer;
+    }
+    #gear {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    #target {
+      font-size: clamp(15px, 4vw, 24px);
+    }
+  </style>
+  <header>
+    <a href="/">‹ &nbsp; Trading OS</a
+    ><small>Intelligence &nbsp; / &nbsp; Read only</small>
+  </header>
+  <main>
+    <small class="up">Jupiter 1000x &nbsp; / &nbsp; Paper review</small>
+    <h1>Volatility desk</h1>
+    <p>
+      At these leverage levels, one wick can erase the entire stake. Jupiter has
+      no stop loss.
+    </p>
+    <nav id="markets" aria-label="Asset"></nav>
+    <section class="outlook">
+      <div class="row"><small id="pair"></small><small id="clock"></small></div>
+      <div class="row"><strong id="last">—</strong><span id="feed"></span></div>
+      <div class="split">
+        <span class="up">Last minute</span
+        ><span style="color: #cbb7ff">Next minute · estimate</span>
+      </div>
+      <svg
+        id="path"
+        viewBox="0 0 640 256"
+        role="img"
+        aria-label="Last minute of prices and twelve five-second estimates for the next minute"
+      ></svg>
+      <div id="readout" class="warn"></div>
+      <div id="numbers" hidden>
+        <div class="pair">
+          <div class="box">
+            <small>+60s median</small><strong id="target"></strong><span id="change"></span>
+          </div>
+          <div class="box">
+            <small>Middle 80%</small>
+            <div id="range"></div>
+          </div>
+        </div>
+        <div id="score"></div>
+        <label
+          >Inspect forecast · <output id="cursor"></output
+          ><input type="range" min="1" max="12" value="12" id="seek"
+        /></label>
+      </div>
+      <details>
+        <summary>How to read this chart</summary>
+        <p>
+          Kraken USD trades sampled every 5 seconds. The last trade carries
+          forward for up to 15 seconds. Longer gaps break the series. The quote
+          above can be newer than the last completed sample.
+        </p>
+        <p>
+          The violet line connects median returns at +5 through +60 seconds from
+          8–24 similar past minutes. Shading shows their 10th–90th percentiles
+          at each point. This is a range of past results, not a probability
+          guarantee. The line may never have occurred as a single path.
+        </p>
+        <p>
+          Matches use 5s, 15s and 60s momentum, 30s trend, one-minute volatility
+          and range position. Matched outcome windows do not overlap. The error
+          check compares absolute one-minute errors against unchanged price on
+          up to 30 earlier minutes, using only data available then. Small
+          samples can mislead.
+        </p>
+        <p>
+          Kraken is separate from Jupiter’s oracle. Moves between samples can
+          cause liquidation. Paper review only.
+        </p>
+      </details>
+    </section>
+
+    <div class="row">
+      <div id="gear">
+        <button>500×</button> <button>600×</button> <button>700×</button>
+        <button>800×</button> <button>900×</button> <button>1000×</button>
+      </div>
+      <button id="refresh">↻ Refresh</button>
+    </div>
+    <div class="grid">
+      <section>
+        <div class="row">
+          <h2 id="title"></h2>
+          <small>60 × 1 min</small>
+        </div>
+        <div id="status" role="status"></div>
+        <div id="report" hidden>
+          <div class="row">
+            <strong id="price"></strong><span id="trend"></span>
+          </div>
+          <svg
+            id="plot"
+            viewBox="0 0 480 190"
+            role="img"
+            aria-label="High and low moves from each minute open. Dashed lines mark the estimated bust distances."
+          ></svg>
+          <small>Minutes reaching the bust distance</small>
+          <div class="pair">
+            <div class="box">
+              Long · drop<strong id="long" class="down"></strong>
+            </div>
+            <div class="box">
+              Short · rise<strong id="short" class="up"></strong>
+            </div>
+          </div>
+          <p id="detail"></p>
+        </div>
+        <hr />
+        <p>
+          Each bar starts at its own open.
+          <span class="up">Green shows the rise</span> and
+          <span class="down">pink shows the drop</span>. Dashed lines mark the
+          modeled thresholds. A minute can cross both.
+        </p>
+        <p>
+          Kraken USD spot, completed minutes only. Jupiter uses a separate
+          oracle. These counts cannot predict liquidation odds or time an exit.
+          Refresh manually.
+        </p>
+      </section>
+      <section>
+        <small>Position stress test</small>
+        <h2 id="distance" class="warn"></h2>
+        <div class="pair">
+          <label
+            >Entry · USD<input
+              id="entry"
+              inputmode="decimal"
+              placeholder="Enter price" /></label
+          ><label
+            >Collateral · JupUSD<input
+              id="stake"
+              inputmode="decimal"
+              placeholder="Amount"
+          /></label>
+        </div>
+        <div class="pair">
+          <div class="box">Long bust<strong id="lb"></strong></div>
+          <div class="box">Short bust<strong id="sb"></strong></div>
+        </div>
+        <label
+          >Actual bust shown in Jupiter (optional)<input
+            id="actual"
+            inputmode="decimal"
+            placeholder="Compare with model"
+        /></label>
+        <p id="compare"></p>
+        <hr />
+        <div id="cost"></div>
+        <p>
+          Estimates use a 0.01% close fee and 0.02% buffer on position size.
+          Both may change. Use the in-app bust price. Winning payouts have
+          additional adjustments.
+        </p>
+        <a href="https://docs.jup.ag/user-docs/trade/1000x/trading"
+          >Jupiter mechanics ↗</a
+        >
+      </section>
+    </div>
+    <section>
+      <div class="row">
+        <h2>Outcome journal</h2>
+        <small id="summary"></small>
+      </div>
+      <p>
+        Record closed trades or paper tests. Enter the total returned after
+        fees, including any remaining collateral. Use zero for a total loss.
+      </p>
+      <div class="pair">
+        <label
+          >Side<select id="side">
+            <option>Long</option>
+            <option>Short</option>
+          </select></label
+        ><label>Returned · JupUSD<input id="paid" inputmode="decimal" /></label>
+      </div>
+      <div class="row">
+        <button id="save">＋ Record outcome</button
+        ><span id="notice" role="status"></span>
+      </div>
+      <ul id="log"></ul>
+      <footer>
+        Stored only in this browser when available. No wallet connection,
+        trading or background alerts.
+      </footer>
+    </section>
+  </main>
+  <script>
+    "use strict";
+    const $ = (id) => document.getElementById(id),
+      fmt = (n) => n.toLocaleString("en-US", { maximumFractionDigits: 6 }),
+      val = (id) =>
+        /^(?:\d+\.?\d*|\.\d+)$/.test($(id).value.trim()) &&
+        Number($(id).value) < 1e12
+          ? Number($(id).value)
+          : NaN;
+    let symbol = "SOL",
+      lev = 500,
+      bars = [],
+      version = 0,
+      records = [],
+      key = "tos-review-1";
+    const gap = () => 1 / lev - 0.0003;
+    function model() {
+      const e = val("entry"),
+        s = val("stake"),
+        a = val("actual"),
+        g = gap();
+      $("distance").textContent = (100 * g).toFixed(3) + "% move to bust";
+      $("lb").textContent = e > 0 ? "$" + fmt(e * (1 - g)) : "—";
+      $("sb").textContent = e > 0 ? "$" + fmt(e * (1 + g)) : "—";
+      $("compare").textContent =
+        a > 0 && e > 0
+          ? a === e
+            ? "At entry"
+            : (a < e ? "Long" : "Short") +
+              " · " +
+              ((100 * Math.abs(a - e)) / e).toFixed(4) +
+              "% from entry"
+          : "";
+      $("cost").textContent =
+        "Close fee alone uses " +
+        (lev / 100).toFixed(0) +
+        "% of collateral." +
+        (s > 0
+          ? " Size " +
+            fmt(s * lev) +
+            " · Fee " +
+            fmt(s * lev * 0.0001) +
+            " · Full stake at risk " +
+            fmt(s) +
+            " JupUSD."
+          : "");
+    }
+    function render() {
+      model();
+      for (const b of $("gear").children)
+        b.setAttribute("aria-pressed", parseInt(b.textContent) === lev);
+      for (const b of $("markets").children)
+        b.setAttribute("aria-pressed", b.textContent === symbol);
+      $("report").hidden = true;
+      if (!bars.length) return;
+      const last = bars[59],
+        end = (last[0] + 60) * 1000,
+        age = Date.now() - end;
+      if (age > 120000 || age < 0) {
+        $("status").textContent = "Stale or invalid time. Refresh to update.";
+        return;
+      }
+      $("status").textContent =
+        "Kraken · through " + new Date(end).toLocaleString();
+      const moves = bars.map(([, o, h, l]) => [(h - o) / o, (o - l) / o]),
+        g = gap(),
+        scale = 84 / Math.max(g * 1.1, ...moves.flat());
+      const count = (i) =>
+        moves.filter((m) => m[i] + 1e-12 >= g).length + " / 60";
+      $("long").textContent = count(1);
+      $("short").textContent = count(0);
+      $("price").textContent = "$" + fmt(last[4]);
+      const ret = (last[4] / bars[45][1] - 1) * 100;
+      $("trend").textContent =
+        "15 min  " + (ret > 0 ? "+" : "") + ret.toFixed(3) + "%";
+      $("detail").textContent =
+        "Largest drop " +
+        (100 * Math.max(...moves.map((m) => m[1]))).toFixed(3) +
+        "% · Largest rise " +
+        (100 * Math.max(...moves.map((m) => m[0]))).toFixed(3) +
+        "%";
+      $("plot").innerHTML =
+        moves
+          .map(
+            ([u, d], i) =>
+              '<path stroke-width="5" stroke="#57e8c4" d="M' +
+              (4 + i * 8) +
+              " 95v-" +
+              u * scale +
+              '"/><path stroke-width="5" stroke="#ff859e" d="M' +
+              (4 + i * 8) +
+              " 95v" +
+              d * scale +
+              '"/>',
+          )
+          .join("") +
+        [95, 95 - g * scale, 95 + g * scale]
+          .map(
+            (y) =>
+              '<path stroke="#ffffff99" stroke-dasharray="4 4" d="M0 ' +
+              y +
+              'h480"/>',
+          )
+          .join("");
+      $("report").hidden = false;
+    }
+    async function refresh() {
+      const id = ++version;
+      bars = [];
+      $("title").textContent = symbol + " / USD";
+      $("status").textContent = "Checking completed candles…";
+      render();
+      try {
+        const response = await fetch("/api/volatility?symbol=" + symbol, {
+          signal: AbortSignal.timeout(10000),
+        });
+        if (!response.ok) throw Error();
+        const rows = await response.json();
+        if (id !== version) return;
+        if (
+          !Array.isArray(rows) ||
+          rows.length !== 60 ||
+          !rows.every(
+            (r, i) =>
+              Array.isArray(r) &&
+              r.length === 5 &&
+              r.every((x) => Number.isFinite(x) && x > 0) &&
+              r[0] % 60 === 0 &&
+              (!i || r[0] - rows[i - 1][0] === 60) &&
+              r[2] >= Math.max(r[1], r[4]) &&
+              r[3] <= Math.min(r[1], r[4]),
+          )
+        )
+          throw Error();
+        bars = rows;
+        render();
+      } catch {
+        if (id === version)
+          $("status").textContent =
+            "Complete data unavailable. Stress test still works with manual prices.";
+      }
+    }
+    for (const coin of ["SOL", "BTC", "ETH", "ZEC", "HYPE"]) {
+      const b = document.createElement("button");
+      b.textContent = coin;
+      $("markets").append(b);
+      b.onclick = () => {
+        if (symbol === coin) return;
+        symbol = coin;
+        for (const id of ["entry", "actual", "paid"]) $(id).value = "";
+        refresh();
+        connect();
+      };
+    }
+    for (const b of $("gear").children)
+      b.onclick = () => {
+        lev = parseInt(b.textContent);
+        $("actual").value = "";
+        render();
+      };
+    for (const id of ["entry", "stake", "actual"]) $(id).oninput = model;
+    $("refresh").onclick = () => {
+      refresh();
+      connect();
+    };
+    setInterval(() => {
+      if (
+        bars.length &&
+        !$("report").hidden &&
+        Date.now() - (bars[59][0] + 60) * 1000 > 120000
+      )
+        render();
+    }, 5000);
+    try {
+      const a = JSON.parse(localStorage.getItem(key));
+      if (Array.isArray(a))
+        records = a.filter(
+          (r) => r && Number.isFinite(r.net) && typeof r.label === "string",
+        );
+    } catch {}
+    function journal() {
+      $("log").replaceChildren();
+      let total = 0;
+      records.forEach((r, i) => {
+        total += r.net;
+        const li = document.createElement("li"),
+          del = document.createElement("button");
+        li.className = "row";
+        li.textContent = r.label + " · Net " + fmt(r.net);
+        del.textContent = "Remove";
+        del.onclick = () => {
+          records.splice(i, 1);
+          persist();
+        };
+        li.append(del);
+        $("log").append(li);
+      });
+      $("summary").textContent =
+        records.length + " entries · Net " + fmt(total) + " JupUSD";
+    }
+    function persist() {
+      try {
+        localStorage.setItem(key, JSON.stringify(records));
+        $("notice").textContent = "Saved locally";
+      } catch {
+        $("notice").textContent = "Session only. Storage unavailable.";
+      }
+      journal();
+    }
+    $("save").onclick = () => {
+      const s = val("stake"),
+        p = val("paid");
+      if (!(s > 0 && p >= 0)) {
+        $("notice").textContent = "Enter collateral above and amount returned.";
+        return;
+      }
+      records.unshift({
+        label:
+          new Date().toLocaleString() +
+          " · " +
+          symbol +
+          " " +
+          lev +
+          "× " +
+          $("side").value +
+          " · Stake " +
+          fmt(s),
+        net: p - s,
+      });
+      $("paid").value = "";
+      persist();
+    };
+    journal();
+    refresh();
+    // Keep the last timestamped trade in each five-second bin.
+    const books = new Map(),
+      step = 5000;
+    let socket,
+      epoch = 0,
+      book,
+      online = false,
+      updateAt = 0,
+      curve,
+      painted = "",
+      retryAt = 0;
+    function ingest(t, p) {
+      if (
+        !Number.isFinite(t) ||
+        !Number.isFinite(p) ||
+        p <= 0 ||
+        t > Date.now() + 1000 ||
+        t < Date.now() - 7200000
+      )
+        return;
+      const i = Math.floor(t / step);
+      if (!book.has(i) || book.get(i).t <= t) book.set(i, { t, p });
+      if (!book.last || t >= book.last.t) book.last = { t, p };
+    }
+    function samples(end) {
+      const a = [];
+      let prev;
+      for (let i = end - 1440; i < end; i++) {
+        if (book.has(i)) prev = book.get(i);
+        if (prev && (i + 1) * step - prev.t <= 15000) a.push(prev.p);
+        else a.length = 0;
+      }
+      return a;
+    }
+    function features(a, i) {
+      if (i < 12) return null;
+      const r = (n) => Math.log(a[i] / a[i - n]);
+      const w = a.slice(i - 12, i + 1),
+        lo = Math.min(...w),
+        hi = Math.max(...w);
+      const v = Math.sqrt(
+        w.slice(1).reduce((s, p, j) => s + Math.log(p / w[j]) ** 2, 0) / 12,
+      );
+      const z = Math.max(v, 1e-7);
+      return [
+        r(1) / z,
+        r(3) / z / Math.sqrt(3),
+        r(6) / z / Math.sqrt(6),
+        r(12) / z / Math.sqrt(12),
+        Math.log(z),
+        hi === lo ? 0 : (a[i] - lo) / (hi - lo) - 0.5,
+      ];
+    }
+    function estimate(a, f, n) {
+      if (n < 119 || new Set(a.slice(n - 11, n + 1)).size < 3) return;
+      const list = [];
+      for (let i = 12; i <= n - 12; i++)
+        list.push([i, f[i].reduce((s, v, j) => s + (v - f[n][j]) ** 2, 0)]);
+      list.sort((x, y) => x[1] - y[1]);
+      const ids = [];
+      for (const [i] of list) {
+        if (ids.every((k) => Math.abs(i - k) >= 12)) ids.push(i);
+        if (ids.length === 24) break;
+      }
+      if (ids.length < 8) return;
+      const paths = Array.from({ length: 13 }, (_, j) => {
+        const v = ids
+          .map((i) => (a[n] * a[i + j]) / a[i])
+          .sort((x, y) => x - y);
+        return [0.1, 0.5, 0.9].map((q) => {
+          const k = q * (v.length - 1),
+            l = Math.floor(k);
+          return v[l] + (k - l) * (v[l + 1] - v[l]);
+        });
+      });
+      return { paths, count: ids.length };
+    }
+    function evaluate(a) {
+      const f = a.map((_, i) => features(a, i)),
+        n = a.length - 1;
+      const result = estimate(a, f, n);
+      if (!result) return;
+      let err = 0,
+        flat = 0,
+        k = 0;
+      for (let i = n - 12; i >= 119 && k < 30; i -= 12) {
+        const past = estimate(a, f, i);
+        if (!past) continue;
+        err += Math.abs(past.paths[12][1] - a[i + 12]) / a[i];
+        flat += Math.abs(a[i] - a[i + 12]) / a[i];
+        k++;
+      }
+      return { ...result, k, err, flat };
+    }
+    const cash = (x) => "$" + fmt(x);
+    function inspect() {
+      if (!curve) return;
+      const j = Number($("seek").value),
+        [l, m, h] = curve.paths[j];
+      $("cursor").textContent =
+        "+" + j * 5 + "s · " + cash(m) + " (" + cash(l) + " – " + cash(h) + ")";
+      $("marker").setAttribute("x1", 320 + j * 25);
+      $("marker").setAttribute("x2", 320 + j * 25);
+    }
+    $("seek").oninput = inspect;
+    function plot(a) {
+      const hist = a.slice(-13),
+        p = curve?.paths || [],
+        all = hist.concat(p.flat());
+      const lo = Math.min(...all),
+        hi = Math.max(...all);
+      const y = (v) =>
+        112 -
+        ((v - (hi + lo) / 2) * 83) / Math.max((hi - lo) / 2, hi * 0.000001);
+      const points = (values, x) =>
+        values.map((v, i) => x + i * 25 + "," + y(v));
+      const line = (arr, color, dash = "") =>
+        '<polyline fill="none" stroke="' +
+        color +
+        '" stroke-width="4" stroke-linejoin="round" stroke-dasharray="' +
+        dash +
+        '" points="' +
+        arr.join(" ") +
+        '"/>';
+      let out = '<rect x="320" width="320" height="222" fill="#b29aff0d"/>';
+      for (const j of [20, 112, 204])
+        out += '<path d="M0 ' + j + 'H640" stroke="#ffffff18"/>';
+      out += '<path d="M320 0V222" stroke="#ffffff65" stroke-dasharray="5 5"/>';
+      if (hist.length) {
+        out+='<text x="5" y="21" font-size="20" fill="#b9bed5">'+cash(hi)+'</text><text x="5" y="219" font-size="20" fill="#b9bed5">'+cash(lo)+'</text>';
+        out += line(points(hist, 320 - (hist.length - 1) * 25), "#57e8c4");
+        if (p.length) {
+          const pts = (j) =>
+            points(
+              p.map((row) => row[j]),
+              320,
+            );
+          out +=
+            '<polygon fill="#b29aff30" points="' +
+            pts(0).concat(pts(2).reverse()).join(" ") +
+            '"/>' +
+            line(pts(1), "#c5acff", "9 5") +
+            '<line id="marker" y1="8" y2="220" stroke="#cabaff" stroke-width="2"/>';
+        }
+        out +=
+          '<circle cx="320" cy="' + y(hist.at(-1)) + '" r="6" fill="white"/>';
+      }
+      for (const [i, t] of ["−60s", "−30s", "Now", "+30s", "+60s"].entries())
+        out +=
+          '<text fill="#b9bed5" font-size="21" text-anchor="middle" x="' +
+          (35 + i * 142.5) +
+          '" y="248">' +
+          t +
+          "</text>";
+      $("path").innerHTML = out;
+    }
+    function paint(force = false) {
+      const now = Date.now(),
+        end = Math.floor(now / step),
+        last = book.last,
+        age = last ? Math.max(0, now - last.t) : Infinity;
+      const fresh = age <= 15000;
+      $("pair").textContent = symbol + " / USD · 5s";
+      $("clock").textContent = new Date(end * step).toLocaleTimeString();
+      $("last").textContent = last ? cash(last.p) : "—";
+      $("feed").textContent =
+        (online ? "Stream" : "Snapshot") +
+        (last ? " · " + Math.floor(age / 1000) + "s old" : " · waiting");
+      const key = symbol + ":" + end + ":" + fresh;
+      if (!force && painted === key) return;
+      painted = key;
+      const a = samples(end);
+      curve = fresh ? evaluate(a) : null;
+      $("numbers").hidden = !curve;
+      plot(a);
+      if (!curve) {
+        $("readout").textContent = !last
+          ? "Waiting for Kraken trades. No forecast."
+          : !fresh
+            ? "Stale quote. Forecast paused."
+            : a.length < 120
+              ? "Collecting continuous history · " +
+                a.length +
+                " / 120 samples minimum."
+              : "Too little movement or too few separate matches. Forecast paused.";
+        return;
+      }
+      const { paths, count, k, err, flat } = curve,
+        [l, m, h] = paths[12];
+      $("readout").textContent =
+        count +
+        " past matches · " +
+        (l <= a.at(-1) && h >= a.at(-1)
+          ? "Range includes both directions or no change."
+          : "Historical range excludes the starting price.");
+      $("target").textContent = cash(m);
+      const delta=(m/a.at(-1)-1)*100;
+
+      $("change").textContent=(delta>0?"+":"")+delta.toFixed(4)+"% from sample";
+      $("range").textContent = cash(l) + " – " + cash(h);
+      $("score").textContent =
+        k < 5
+          ? "Too few earlier forecasts to compare errors."
+          : "Mean error over " +
+            k +
+            " earlier minutes · model " +
+            ((100 * err) / k).toFixed(4) +
+            "% vs flat " +
+            ((100 * flat) / k).toFixed(4) +
+            "%." +
+            (err >= flat ? " No improvement over flat." : "");
+      inspect();
+    }
+    async function seed(id) {
+      if (id !== epoch) return;
+      try {
+        const r = await fetch("/api/tape?symbol=" + symbol, {
+          signal: AbortSignal.timeout(8500),
+        });
+        if (!r.ok) throw Error();
+        const ticks = await r.json();
+        if (id !== epoch) return;
+        for (const [t, p] of ticks) ingest(t, p);
+        paint(true);
+      } catch {
+        if (id === epoch && !book.last)
+          $("readout").textContent =
+            "Trade history unavailable. Waiting for stream.";
+      }
+    }
+    function connect() {
+      const id = ++epoch;
+      if (socket) socket.close();
+      if (!books.has(symbol)) books.set(symbol, new Map());
+      book = books.get(symbol);
+      online = false;
+      updateAt = Date.now();
+      retryAt = updateAt + 15000;
+      paint(true);
+      seed(id);
+      try {
+        const s = (socket = new WebSocket("wss://ws.kraken.com/v2"));
+        s.onopen = () => {
+          if (id === epoch)
+            s.send(
+              JSON.stringify({
+                method: "subscribe",
+                params: {
+                  channel: "trade",
+                  symbol: [symbol + "/USD"],
+                  snapshot: true,
+                },
+              }),
+            );
+        };
+        s.onmessage = (e) => {
+          if (id !== epoch) return;
+          const msg = JSON.parse(e.data);
+          updateAt = Date.now();
+          if (msg.channel !== "trade") return;
+          online = true;
+          for (const t of msg.data)
+            if (t.symbol === symbol + "/USD")
+              ingest(Date.parse(t.timestamp), t.price);
+          paint(msg.type === "snapshot");
+        };
+        s.onclose = () => {
+          if (id === epoch) online = false;
+        };
+      } catch {
+        online = false;
+      }
+    }
+    setInterval(() => {
+      if (document.hidden) return;
+      const now = Date.now();
+      if (now > retryAt && (!online || now - updateAt > 10000)) {
+        connect();
+        return;
+      }
+      for (const i of book.keys()) if (i < now / step - 1441) book.delete(i);
+      paint();
+    }, 1000);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) connect();
+    });
+    connect();
+  </script>
+</html>
