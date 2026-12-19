@@ -784,7 +784,7 @@ export default function Desk() {
             </svg>
             Trading<span>OS</span>
           </div>
-          <nav>
+          <nav style={{overflowX:"auto",whiteSpace:"nowrap"}}>
             {["Overview", "Trade plan", "Replay"].map((t, i) => (
               <button key={t} aria-pressed={tab === i} onClick={() => go(i)}>
                 {
@@ -797,6 +797,7 @@ export default function Desk() {
                 {t}
               </button>
             ))}
+            <a href="/intelligence.html">1000x</a>
             <Link href="/research">
               <FlaskConical />
               Lab
